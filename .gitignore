@@ -1,0 +1,18 @@
+# wayfinder planning artifacts (gitignored by design)
+.scratch/
+
+# harness local session & evidence artifacts (never commit)
+/.omo/
+/sessions/
+
+# dependencies & build output
+node_modules/
+dist/
+.astro/
+
+# git-reactor derived state (never commit)
+.git/reactor/
+
+# environment & OS noise
+.env*
+.DS_Store
