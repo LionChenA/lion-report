@@ -1,39 +1,52 @@
-# lion-report · Decision Graph Navigation (Day 0)
+# lion-report · Decision Graph Navigation (M1 Three-Pillar DAG)
 
-> Living contract graph of the `lion-report` single-file HTML report factory, governed by `git-reactor 0.1.0` with **5 governed nodes** on Day 0. This README is intentionally unmarked (no `reactor: true`): it is the human/agent navigation map, never a governed node. Every governed node declares one-way `depends_on` edges only; reverse edges, impact closure, and phase monotonicity are computed by the governor.
+> Living contract graph of the `lion-report` single-file HTML report factory, governed by `git-reactor 0.1.0` with **9 governed nodes** arranged as a deep-module Three-Pillar DAG (`1P + 1R + 3D + 3S + 1I`). This README is intentionally unmarked (no `reactor: true`): it is the human/agent navigation map, never a governed node. Every governed node declares one-way `depends_on` edges only; reverse edges, impact closure, and phase monotonicity are computed by the governor.
 
 ## Live Four-Phase DAG
 
 ```text
 ================ EXOGENOUS ROOTS (phase: stone) =======================
-  P-01  Premise   Context and hard boundaries              (root)
-  R-01  Research  Node 24 empirical probe baseline         (root)
+  P-01  Premise   Context, mission & hard boundaries        (root)
+  R-01  Research  Node 24 empirical probe baseline          (root)
 
-================ CRYSTALLIZED BASE (phase: stone) =====================
-  D-01  Decision  Architecture + Grill Q1-Q12 baseline     <- P-01, R-01
+================ THREE-PILLAR DECISIONS (phase: stone) ================
+  D-01  Decision  Pillar 1: Primitives & Safe MDX gate      <- P-01, R-01
+  D-02  Decision  Pillar 2: Themes, config, bilingual/media <- P-01, R-01
+  D-03  Decision  Pillar 3: Core-Shell 1A & governance seam <- P-01, R-01
+
+================ FROZEN SPECS (phase: stone) ==========================
+  S-01  Spec      L4 7-primitive catalog & Safe MDX gate    <- D-01, R-01
+                  [future lattice: src/core/{catalog,gate}]
+  S-02  Spec      L1 themes, templates, config & assets     <- D-02, R-01
+                  [future lattice: src/core/{config,tokens,assets}, assets/]
 
 ================ EXPLORING FRONTIER (phase: exploring) ================
-  S-01  Spec      Demo v0 contract, exactly 3 open holes   <- D-01, R-01
-                  graduation to stone = wayfinder Destination
-  I-01  Issue     Deferred lattice anchor rule (open)      <- D-01
+  S-03  Spec      Core-Shell 1A CLI, pipeline & Playground  <- D-03, R-01, S-01, S-02
+                  [sole open hole T-04 -> stone = wayfinder Destination]
+                  [future lattice: src/{cordis,bin,core/build}, src/core/guard]
+  I-01  Issue     Deferred lattice anchor rule (open plan)  <- D-03
 
 ================ OUTSIDE THE GRAPH (gitignored) =======================
-  .scratch/demo-v0/  wayfinder map + 4 decision tickets
+  .scratch/demo-v0/  wayfinder map + 4 decision tickets (01-03 resolved, 04 open)
         one-way crystallization into docs/, gated by
         git-reactor check --cohesion + ack --all
 ```
 
 ## Directory Index
 
-- `premises/` - exogenous premises (`P-01`, `phase: stone`)
-- `research/` - empirical baselines (`R-01`, `phase: stone`)
-- `decisions/` - crystallized decisions (`D-01`, `phase: stone`)
-- `specs/` - engineering contracts (`S-01`, `phase: exploring` until its 3 holes close)
-- `issues/` - actionable work items (`I-01`, `kind: issue`, `state: open`)
+- `premises/` - exogenous charter (`P-01`, `phase: stone`)
+- `research/` - empirical probe baseline (`R-01`, `phase: stone`) + unmarked raw evidence under `research/evidence/`
+- `decisions/` - three-pillar architecture verdicts (`D-01`, `D-02`, `D-03`, all `phase: stone`)
+- `specs/` - code-aligned engineering contracts (`S-01` & `S-02` at `phase: stone`; `S-03` at `phase: exploring` until hole `T-04` closes)
+- `issues/` - actionable work items (`I-01`, `kind: issue`, `subkind: plan`, `state: open`)
+
+## Deep-Module Granularity Rule
+
+Governed nodes split only along real graph-mechanics axes: independent `phase` progression, distinct future `lattice` code-anchor directories, or isolated change blast radii (`D-01` -> `S-01`, `D-02` -> `S-02`, `D-03` -> `S-03` + `I-01`). Every node stays self-contained (~40-120 lines, strictly within `max_doc_lines = 160`); avoid both monolithic multi-pillar specs and thin micro-card stubs.
 
 ## Working the Graph
 
-- Inspect: `REACTOR_AGENT=1 git-reactor status`, `inspect <id>`, `query --holes`.
+- Inspect: `REACTOR_AGENT=1 git-reactor status`, `inspect <id>`, `query --holes`, `query --cycles`.
 - Change: edit a governed node, then run `REACTOR_AGENT=1 git-reactor check --cohesion` before ending the turn.
 - Digests: `REACTOR_AGENT=1 git-reactor ack --all` after any upstream edit.
 - Planning questions live in `.scratch/demo-v0/` (wayfinder), never as governed nodes; they crystallize into `docs/` one ticket at a time.

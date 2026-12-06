@@ -5,9 +5,9 @@ kind: issue
 subkind: plan
 phase: exploring
 state: open
-depends_on: [D-01]
+depends_on: [D-03]
 ack:
-  D-01: f3ffd2624db39514
+  D-03: 4dc541c98474a420
 ---
 # I-01 · Deferred `lattice` Anchor Cardinality Rule
 
@@ -17,7 +17,7 @@ Day 0 has zero `lattice` nodes, so enforcing anchor cardinality now would gate a
 
 ## What Will Be Added
 
-Once S-01 graduates to `lattice` and binds real source files, add `.reactor/rules/01-lattice-anchors.toml`, modeled on `~/agent-reactor/.reactor/rules/01-self-governance.toml` (prose reference only, never a `depends_on` edge):
+Once the first Demo v0 spec (`S-01`, `S-02`, or `S-03`) graduates to `lattice` and binds real source files, add `.reactor/rules/01-lattice-anchors.toml`, modeled on `~/agent-reactor/.reactor/rules/01-self-governance.toml` (prose reference only, never a `depends_on` edge):
 
 ```toml
 [[rules]]
@@ -39,6 +39,6 @@ hint = "Add at least one entry to `anchors:` in frontmatter or downgrade `phase`
 
 ## Steps
 
-- [ ] Wait for S-01 to reach `lattice` with concrete `anchors:` entries.
+- [ ] Wait for `S-01`, `S-02`, or `S-03` to reach `lattice` with concrete `anchors:` entries.
 - [ ] Write the rule file and dry-run `git-reactor rule check-draft` before it goes live.
 - [ ] Run `git-reactor check` to confirm the rule bites on real lattice nodes.

@@ -27,7 +27,7 @@ High-frequency agent-session information sync outgrew plain Markdown: static HTM
 - L1 Design Tokens: flat semantic `DESIGN.md` palettes with community-neutral names, consumed as CSS custom properties.
 - L2 Document AST: standard `.md` for prose plus controlled `.mdx` with a zero-import AST gate for structured primitives.
 - L3 Behavior primitives: W3C Open UI native elements only (zero-JS): `<details>`, popovers, dialogs.
-- L4 Primitive catalog: renderer-agnostic semantic primitives with typed Props, semantic slots, consumed-token lists, and static fallback.
+- L4 Primitive catalog: renderer-agnostic semantic primitives with typed Props, semantic slots, consumed-token lists, and a closed active-catalog hard gate.
 - Engineering base: Node 24 + pnpm + TypeScript (strict) + Vitest + Biome/Oxlint. Renderer: Astro only; core stays pure Vanilla TypeScript and never imports `cordis`.
 
 ## Roadmap (Explicitly Out of Demo v0)
