@@ -26,11 +26,11 @@ The repository adopts Core-Shell 1A with Astro 7 as the single static renderer:
 
 ## Verdict 2 · Toolchain & Cordis 4 RC Lifecycle Discipline
 
-The engineering base is locked to Node 24 + `pnpm` + TypeScript (strict) + `Vitest` + `Biome/Oxlint`. All `src/cordis/` orchestration obeys `R-01` empirical constraints: lifecycle runs via `ctx.effect(acquire -> disposer)` pairs with `await ctx.fiber.dispose()` in `finally` (never `ctx.start()/stop()` or `fiber.state` checks), programmatic execution uses `cli.execute(new Input.Argv(argv))` while real CLI entrypoints wrap `executeArgv()`, `CliSyntaxError` is checked with `instanceof`, and options are declared via `.option()` chains.
+The engineering base is locked to Node 24 + `pnpm` + TypeScript (strict) + `Vitest` + `Biome/Oxlint`. All `src/cordis/` orchestration obeys `R-01` empirical constraints: lifecycle runs via `ctx.effect(acquire -> disposer)` pairs with `await ctx.fiber.dispose()` in `finally` (never `ctx.start()/stop()` or `fiber.state` checks), both programmatic callers and `src/bin/cli.ts` invoke `cli.execute(new Input.Argv(argv))` so `CliSyntaxError` (`instanceof`) maps cleanly to exit code `2` instead of `executeArgv()`'s forced `process.exit(1)`, and options declare exclusively via `.option()` chains.
 
-## Verdict 3 · Usage/Dev Skills & Dependency Boundary
+## Verdict 3 · Progressive-Disclosure Cold-Pool Skill & Dependency Boundary
 
-Usage-state agent sessions load only the thin cold-pool skill `~/.agents/packages/lion-report/SKILL.md` (zero design skills in active context). Dev-state relies solely on lightweight spec CLIs (`@google/design.md` and `modern-web-guidance`) with zero heavyweight design libraries such as `impeccable` in repository dependencies; external 0-token `impeccable detect` remains an optional out-of-tree acceptance command.
+Agent guidance ships as a single cold-pool skill package `~/.agents/packages/lion-report/` (zero resident tokens) organized by progressive disclosure: default `SKILL.md` covers **production artifact generation** only (`.md`/controlled `.mdx` + auto-synced 7-primitive cheat card + `check`/`build`/`catalog`/`assets`, zero design/CSS boilerplate) with a concise pointer to Playground (`lion-report dev`) and on-demand `./references/asset-authoring.md` for **constrained Web Dev asset design** (themes, components, templates). Dev-state asset authoring references lightweight spec sources (`@google/design.md`, `modern-web-guidance`, `astro`, `lion-design` Path B) by pointer only, while heavyweight design libraries (`impeccable`) stay out of repo dependencies (optional external 0-token `impeccable detect` only).
 
 ## Verdict 4 · Wayfinder -> `git-reactor` Seam & Deep-Module Granularity
 
@@ -41,6 +41,7 @@ Open planning stays in gitignored `.scratch/demo-v0/` (`wayfinder`) and crystall
 - **Pure zero-framework script without Cordis**: rejected because it forfeits DSH kernel affinity and hot-reload plugin/Playground ergonomics, while Core-Shell 1A already keeps a zero-lock-in Vanilla escape hatch.
 - **Unified IoC abstraction wrapper over Cordis and Vanilla**: rejected because abstracting away Fiber scopes either cripples Cordis or builds a redundant container.
 - **React/Vue/Svelte/Tailwind/shadcn or heavyweight design dependencies**: rejected as overbuilt for a static single-file report compiler.
+- **Separate top-level `lion-report-author` skill package**: rejected in favor of single-entry progressive disclosure (`SKILL.md` default production flow + on-demand `references/asset-authoring.md`), keeping the skill gateway concise while preserving zero Web-Dev noise during normal report builds.
 - **Micro-card DAG fragmentation (15+ tiny 15-line stubs)**: rejected because metadata `ack:` churn outweighs prose value and fragments reading comprehension.
 
 ## Consequences & Downstream Binding

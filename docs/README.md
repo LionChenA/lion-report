@@ -14,22 +14,20 @@
   D-02  Decision  Pillar 2: Themes, config, bilingual/media <- P-01, R-01
   D-03  Decision  Pillar 3: Core-Shell 1A & governance seam <- P-01, R-01
 
-================ FROZEN SPECS (phase: stone) ==========================
+================ FROZEN SPECS (phase: stone, 0 holes) =================
   S-01  Spec      L4 7-primitive catalog & Safe MDX gate    <- D-01, R-01
                   [future lattice: src/core/{catalog,gate}]
   S-02  Spec      L1 themes, templates, config & assets     <- D-02, R-01
                   [future lattice: src/core/{config,tokens,assets}, assets/]
-
-================ EXPLORING FRONTIER (phase: exploring) ================
   S-03  Spec      Core-Shell 1A CLI, pipeline & Playground  <- D-03, R-01, S-01, S-02
-                  [sole open hole T-04 -> stone = wayfinder Destination]
-                  [future lattice: src/{cordis,bin,core/build}, src/core/guard]
+                  [future lattice: src/{cordis,bin,core/build,renderer/astro}, src/core/guard]
+
+================ EXPLORING WORK ITEMS (phase: exploring) ==============
   I-01  Issue     Deferred lattice anchor rule (open plan)  <- D-03
 
 ================ OUTSIDE THE GRAPH (gitignored) =======================
-  .scratch/demo-v0/  wayfinder map + 4 decision tickets (01-03 resolved, 04 open)
-        one-way crystallization into docs/, gated by
-        git-reactor check --cohesion + ack --all
+  .scratch/demo-v0/  wayfinder map + 4 decision tickets (01-04 all resolved;
+                     Demo v0 Wayfinder Destination reached)
 ```
 
 ## Directory Index
@@ -37,12 +35,12 @@
 - `premises/` - exogenous charter (`P-01`, `phase: stone`)
 - `research/` - empirical probe baseline (`R-01`, `phase: stone`) + unmarked raw evidence under `research/evidence/`
 - `decisions/` - three-pillar architecture verdicts (`D-01`, `D-02`, `D-03`, all `phase: stone`)
-- `specs/` - code-aligned engineering contracts (`S-01` & `S-02` at `phase: stone`; `S-03` at `phase: exploring` until hole `T-04` closes)
+- `specs/` - code-aligned engineering contracts (`S-01`, `S-02`, `S-03`, all `phase: stone` with zero open `[?...]` holes)
 - `issues/` - actionable work items (`I-01`, `kind: issue`, `subkind: plan`, `state: open`)
 
 ## Deep-Module Granularity Rule
 
-Governed nodes split only along real graph-mechanics axes: independent `phase` progression, distinct future `lattice` code-anchor directories, or isolated change blast radii (`D-01` -> `S-01`, `D-02` -> `S-02`, `D-03` -> `S-03` + `I-01`). Every node stays self-contained (~40-120 lines, strictly within `max_doc_lines = 160`); avoid both monolithic multi-pillar specs and thin micro-card stubs.
+Governed nodes split only along real graph-mechanics axes: independent `phase` progression, distinct future `lattice` code-anchor directories, or isolated change blast radii (`D-01` -> `S-01`, `D-02` -> `S-02`, `D-03` -> `S-03` + `I-01`). Every node stays self-contained (~45-120 lines, strictly within `max_doc_lines = 160`); avoid both monolithic multi-pillar specs and thin micro-card stubs.
 
 ## Working the Graph
 

@@ -1,5 +1,6 @@
-# wayfinder planning artifacts (gitignored by design)
+# wayfinder & archify local artifacts (gitignored by design)
 .scratch/
+.archify/
 
 # harness local session & evidence artifacts (never commit)
 /.omo/
