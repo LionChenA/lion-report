@@ -1,7 +1,7 @@
-import { resolveEffectiveBuildOptions } from "../config/loader";
-import type { CliBuildFlags } from "../config/loader";
-import { LionReportError } from "../errors";
-import type { ReportConfig, ReportFrontmatter, ReportLang } from "../types";
+import { resolveEffectiveBuildOptions } from "../config/loader.ts";
+import type { CliBuildFlags } from "../config/loader.ts";
+import { LionReportError } from "../errors.ts";
+import type { ReportConfig, ReportFrontmatter, ReportLang } from "../types.ts";
 
 export interface BilingualPairOptions {
   readonly cli?: CliBuildFlags | undefined;

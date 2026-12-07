@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { LionReportError } from "../errors";
-import type { AssetManifest } from "../types";
+import { LionReportError } from "../errors.ts";
+import type { AssetManifest } from "../types.ts";
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const KEBAB_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;

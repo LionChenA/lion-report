@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { defineReportPrimitive } from "./define";
-import type { PrimitiveDefinition } from "../types";
+import { defineReportPrimitive } from "./define.ts";
+import type { PrimitiveDefinition } from "../types.ts";
 
 const CALLOUT_TONES = ["neutral", "info", "verdict", "caution", "danger"] as const;
 const KPI_TONES = ["neutral", "success", "caution", "danger"] as const;

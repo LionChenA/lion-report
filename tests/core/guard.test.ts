@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { guardSingleFile, inspectSingleFileHtml } from "../../src/core/guard/index";
-import type { Diagnostic } from "../../src/core/types";
+import { guardSingleFile, inspectSingleFileHtml } from "../../src/core/guard/index.ts";
+import type { Diagnostic } from "../../src/core/types.ts";
 
 const VALID_STYLE =
   "<style>:root { --color-background: #ffffff; } body { background: var(--color-background); }</style>";

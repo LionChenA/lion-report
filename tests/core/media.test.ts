@@ -2,12 +2,12 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { LionReportError } from "../../src/core/errors";
+import { LionReportError } from "../../src/core/errors.ts";
 import {
   createMediaBudgetTracker,
   inlineMediaFile,
   validateAndInlineMedia,
-} from "../../src/core/media/inline";
+} from "../../src/core/media/inline.ts";
 
 let root: string;
 

@@ -1,8 +1,8 @@
-import { diag } from "./ast";
-import type { MdNode } from "./ast";
-import { extractAttrValue } from "./estree";
-import type { JsonValue } from "./estree";
-import type { Diagnostic } from "../types";
+import { diag } from "./ast.ts";
+import type { MdNode } from "./ast.ts";
+import { extractAttrValue } from "./estree.ts";
+import type { JsonValue } from "./estree.ts";
+import type { Diagnostic } from "../types.ts";
 
 const CLIENT_PREFIX = "client:";
 const EVENT_PATTERN = /^on/i;

@@ -2,10 +2,10 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadReportConfig } from "../../src/core/config/loader";
-import { DEFAULT_REPORT_CONFIG, ReportConfigSchema } from "../../src/core/config/schema";
-import { LionReportError } from "../../src/core/errors";
-import type { ExitCode } from "../../src/core/types";
+import { loadReportConfig } from "../../src/core/config/loader.ts";
+import { DEFAULT_REPORT_CONFIG, ReportConfigSchema } from "../../src/core/config/schema.ts";
+import { LionReportError } from "../../src/core/errors.ts";
+import type { ExitCode } from "../../src/core/types.ts";
 
 let root: string;
 

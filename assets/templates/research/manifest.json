@@ -1,0 +1,9 @@
+{
+  "kind": "template",
+  "schemaVersion": 1,
+  "name": "research",
+  "version": "0.1.0",
+  "description": "Research report skeleton with sticky desktop sidebar TOC",
+  "entry": "Template.astro",
+  "defaultToc": true
+}

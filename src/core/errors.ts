@@ -1,4 +1,4 @@
-import type { Diagnostic, ExitCode } from "./types";
+import type { Diagnostic, ExitCode } from "./types.ts";
 
 export interface LionReportErrorOptions {
   readonly code: string;

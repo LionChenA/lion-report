@@ -1,2 +1,2 @@
-export * from "./manifest";
-export * from "./resolver";
+export * from "./manifest.ts";
+export * from "./resolver.ts";

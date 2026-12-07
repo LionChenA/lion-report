@@ -1,0 +1,9 @@
+{
+  "kind": "template",
+  "schemaVersion": 1,
+  "name": "brief",
+  "version": "0.1.0",
+  "description": "Compact single-column 72ch report skeleton",
+  "entry": "Template.astro",
+  "defaultToc": false
+}

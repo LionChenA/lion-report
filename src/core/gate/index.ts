@@ -1,10 +1,10 @@
-import { diag, parseBody } from "./ast";
-import type { GateContext, MediaRef, MdNode } from "./ast";
-import { visitElement } from "./jsx";
-import { visitHtmlNode } from "./html";
-import type { Diagnostic, ReportCatalog } from "../types";
+import { diag, parseBody } from "./ast.ts";
+import type { GateContext, MediaRef, MdNode } from "./ast.ts";
+import { visitElement } from "./jsx.ts";
+import { visitHtmlNode } from "./html.ts";
+import type { Diagnostic, ReportCatalog } from "../types.ts";
 
-export type { MediaRef } from "./ast";
+export type { MediaRef } from "./ast.ts";
 
 export interface GateResult {
   readonly ok: boolean;

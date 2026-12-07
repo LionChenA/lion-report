@@ -1,3 +1,3 @@
-export * from "./schema";
-export * from "./frontmatter";
-export * from "./loader";
+export * from "./schema.ts";
+export * from "./frontmatter.ts";
+export * from "./loader.ts";

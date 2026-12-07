@@ -3,7 +3,7 @@ import type { Dirent } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LionReportError } from "../errors";
+import { LionReportError } from "../errors.ts";
 import type {
   AssetManifest,
   AssetTier,
@@ -11,8 +11,8 @@ import type {
   ResolvedAsset,
   TemplateManifest,
   ThemeManifest,
-} from "../types";
-import { parseAssetManifest } from "./manifest";
+} from "../types.ts";
+import { parseAssetManifest } from "./manifest.ts";
 
 const DEFAULT_BUILTIN_ASSETS_DIR = fileURLToPath(new URL("../../../assets", import.meta.url));
 const PROTECTED_BUILTIN_COMPONENTS: ReadonlySet<string> = new Set([

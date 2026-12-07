@@ -1,0 +1,111 @@
+---
+import reportContext from "virtual:report-context";
+import { ActiveTemplate, catalogComponents } from "virtual:report-components";
+import * as PrimaryDoc from "virtual:external-doc/primary.mdx";
+import * as AltDoc from "virtual:external-doc/alt.mdx";
+
+const { primary, alt, config } = reportContext;
+
+const THEME_TOGGLE_SCRIPT = `(function () {
+  var KEY = "lr-theme";
+  var CYCLE = ["auto", "light", "dark"];
+  function apply(mode) {
+    if (mode === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = mode;
+    try { localStorage.setItem(KEY, mode); } catch (e) {}
+  }
+  document.addEventListener("click", function (event) {
+    var target = event.target instanceof Element ? event.target.closest('[data-lr-action="toggle-theme"]') : null;
+    if (!target) return;
+    var current = document.documentElement.dataset.theme || "auto";
+    apply(CYCLE[(CYCLE.indexOf(current) + 1) % CYCLE.length]);
+  });
+  try {
+    var saved = localStorage.getItem(KEY);
+    if (saved === "light" || saved === "dark") apply(saved);
+  } catch (e) {}
+})();`;
+
+const LANG_TOGGLE_SCRIPT = `(function () {
+  document.addEventListener("click", function (event) {
+    var target = event.target instanceof Element ? event.target.closest('[data-lr-action="toggle-lang"]') : null;
+    if (!target) return;
+    var root = document.documentElement;
+    var next = root.dataset.activeLang === "zh" ? "en" : "zh";
+    root.dataset.activeLang = next;
+    root.lang = next;
+    var title = next === "zh" ? root.dataset.titleZh : root.dataset.titleEn;
+    if (title) document.title = title;
+  });
+})();`;
+---
+<!doctype html>
+<html
+  lang={reportContext.activeLang}
+  data-active-lang={reportContext.bilingual ? reportContext.activeLang : undefined}
+  data-title-zh={reportContext.titles?.zh}
+  data-title-en={reportContext.titles?.en}
+  data-print-bilingual={config.print.bilingualMode}
+  data-print-expand-details={String(config.print.expandDetails)}
+  data-print-force-light={String(config.print.forceLight)}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{primary.frontmatter.title}</title>
+    <style is:inline set:html={reportContext.inlineCss} />
+  </head>
+  <body>
+    {
+      reportContext.bilingual && alt ? (
+        <>
+          <div class="lr-lang-pane" data-lang-pane={primary.lang}>
+            <ActiveTemplate
+              frontmatter={primary.frontmatter}
+              lang={primary.lang}
+              toc={primary.toc}
+              tocEntries={primary.tocEntries}
+              themeToggle={config.themeToggle}
+              bilingual={true}
+            >
+              <PrimaryDoc.Content components={catalogComponents} />
+            </ActiveTemplate>
+          </div>
+          <div class="lr-lang-pane" data-lang-pane={alt.lang}>
+            <ActiveTemplate
+              frontmatter={alt.frontmatter}
+              lang={alt.lang}
+              toc={alt.toc}
+              tocEntries={alt.tocEntries}
+              themeToggle={config.themeToggle}
+              bilingual={true}
+            >
+              <AltDoc.Content components={catalogComponents} />
+            </ActiveTemplate>
+          </div>
+        </>
+      ) : (
+        <ActiveTemplate
+          frontmatter={primary.frontmatter}
+          lang={primary.lang}
+          toc={primary.toc}
+          tocEntries={primary.tocEntries}
+          themeToggle={config.themeToggle}
+          bilingual={false}
+        >
+          <PrimaryDoc.Content components={catalogComponents} />
+        </ActiveTemplate>
+      )
+    }
+    {
+      config.themeToggle && (
+        <script is:inline data-lr-script="theme-toggle" set:html={THEME_TOGGLE_SCRIPT} />
+      )
+    }
+    {
+      reportContext.bilingual && (
+        <script is:inline data-lr-script="lang-toggle" set:html={LANG_TOGGLE_SCRIPT} />
+      )
+    }
+  </body>
+</html>

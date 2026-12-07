@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { ReportConfig } from "../types";
+import type { ReportConfig } from "../types.ts";
 
 const DefaultsSchema = z
   .object({

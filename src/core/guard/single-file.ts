@@ -1,7 +1,7 @@
 import { copyFile, mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import type { Diagnostic, GuardResult } from "../types";
-import { GUARD_ERROR_CODE, inspectSingleFileHtml, pushGuardFailure } from "./html-inspect";
+import type { Diagnostic, GuardResult } from "../types.ts";
+import { GUARD_ERROR_CODE, inspectSingleFileHtml, pushGuardFailure } from "./html-inspect.ts";
 
 export { GUARD_ERROR_CODE, inspectSingleFileHtml };
 

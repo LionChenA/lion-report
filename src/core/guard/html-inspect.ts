@@ -1,4 +1,4 @@
-import type { Diagnostic } from "../types";
+import type { Diagnostic } from "../types.ts";
 
 export const GUARD_ERROR_CODE = "single-file-guard-failed";
 

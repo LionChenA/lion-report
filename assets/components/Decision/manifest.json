@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Decision",
+  "version": "0.1.0",
+  "description": "Architecture or policy decision record block with approval status badge and metadata.",
+  "entry": "Decision.astro"
+}

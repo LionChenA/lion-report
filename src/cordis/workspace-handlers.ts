@@ -1,0 +1,159 @@
+import { resolve } from "node:path";
+import {
+  BUILTIN_PRIMITIVES,
+  LionReportError,
+  cleanTempWorkspaces,
+  createBuiltinCatalog,
+  createReportCatalog,
+  exportCatalogJsonSchema,
+  formatCatalogPrompt,
+  initReportWorkspace,
+  resolveAssetCatalog,
+} from "../core/index.ts";
+import type { ResolvedAsset } from "../core/index.ts";
+import type { InitTemplateName } from "../core/workspace/index.ts";
+import { formatCliJsonEnvelope, formatCliSuccessText } from "./cli-format.ts";
+import { parseLangOption } from "./report-handlers.ts";
+import type { ReportService } from "./service.ts";
+
+export interface InitFlags {
+  readonly template?: string | undefined;
+  readonly lang?: string | undefined;
+  readonly force?: boolean | undefined;
+  readonly json?: boolean | undefined;
+}
+
+function parseInitTemplate(template: string | undefined): InitTemplateName | undefined {
+  if (template === undefined || template === "brief" || template === "research") return template;
+  throw new LionReportError({
+    code: "invalid-option",
+    exitCode: 2,
+    message: `Invalid --template value "${template}"; expected "brief" or "research".`,
+  });
+}
+
+export function runCatalogCommand(input: {
+  readonly prompt?: boolean | undefined;
+  readonly jsonSchema?: boolean | undefined;
+  readonly primitive?: string | undefined;
+  readonly report: ReportService;
+}): string {
+  if (input.prompt === true && input.jsonSchema === true) {
+    throw new LionReportError({
+      code: "conflicting-options",
+      exitCode: 2,
+      message: "Cannot specify both --prompt and --json-schema.",
+    });
+  }
+  const pluginPrimitives = input.report.getPluginPrimitives();
+  const catalog =
+    pluginPrimitives.length > 0
+      ? createReportCatalog([...BUILTIN_PRIMITIVES, ...pluginPrimitives], {
+          allowOverrideNames: new Set(pluginPrimitives.map((def) => def.name)),
+        })
+      : createBuiltinCatalog();
+  if (input.jsonSchema === true) {
+    return JSON.stringify(exportCatalogJsonSchema(catalog, input.primitive), null, 2);
+  }
+  return formatCatalogPrompt(catalog, input.primitive);
+}
+
+export async function runInitCommand(input: {
+  readonly dir?: string | undefined;
+  readonly options: InitFlags;
+  readonly cwd: string;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const result = await initReportWorkspace({
+    targetDir: input.dir === undefined ? input.cwd : resolve(input.cwd, input.dir),
+    template: parseInitTemplate(input.options.template),
+    lang: parseLangOption(input.options.lang),
+    force: input.options.force === true,
+  });
+  const summary = `scaffolded ${result.reportPath} (${result.template}, ${result.lang})`;
+  if (input.options.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "init",
+      exitCode: 0,
+      summary,
+      output: {
+        path: result.reportPath,
+        lang: result.lang,
+        template: result.template,
+        data: result,
+      },
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return formatCliSuccessText("init", summary);
+}
+
+export async function runAssetsCommand(input: {
+  readonly kind?: string | undefined;
+  readonly json?: boolean | undefined;
+  readonly cwd: string;
+  readonly report: ReportService;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const { kind, json, cwd, report } = input;
+  if (kind !== undefined && kind !== "themes" && kind !== "templates" && kind !== "components") {
+    throw new LionReportError({
+      code: "invalid-asset-kind",
+      exitCode: 2,
+      message: `Invalid asset kind "${kind}"; expected themes, templates, or components.`,
+    });
+  }
+  const catalog = await resolveAssetCatalog({
+    projectRoot: cwd,
+    pluginAssets: report.getPluginAssets(),
+  });
+  const selected: ResolvedAsset[] = [
+    ...(kind === undefined || kind === "themes" ? [...catalog.themes.values()] : []),
+    ...(kind === undefined || kind === "templates" ? [...catalog.templates.values()] : []),
+    ...(kind === undefined || kind === "components" ? [...catalog.components.values()] : []),
+  ];
+  const entries = selected.map((asset) => ({
+    kind: asset.manifest.kind,
+    name: asset.manifest.name,
+    version: asset.manifest.version,
+    tier: asset.tier,
+    dirPath: asset.dirPath,
+    entryPath: asset.entryPath,
+  }));
+  const summary = `${entries.length} ${kind ?? "asset"}(s) resolved`;
+  if (json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "assets",
+      exitCode: 0,
+      summary,
+      output: { data: entries },
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return [
+    formatCliSuccessText("assets", summary),
+    ...entries.map((item) => `  ${item.kind}\t${item.name}\ttier-${item.tier}\t${item.dirPath}`),
+  ].join("\n");
+}
+
+export async function runCleanCommand(input: {
+  readonly cache?: boolean | undefined;
+  readonly json?: boolean | undefined;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const result = await cleanTempWorkspaces({ includeCache: input.cache === true });
+  const summary = `removed ${result.removedCount} temp workspace(s)`;
+  if (input.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "clean",
+      exitCode: 0,
+      summary,
+      output: { data: result },
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return formatCliSuccessText("clean", summary);
+}

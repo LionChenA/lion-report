@@ -6,9 +6,9 @@ import {
   defineReportPrimitive,
   exportCatalogJsonSchema,
   formatCatalogPrompt,
-} from "../../src/core/catalog";
-import { LionReportError } from "../../src/core/errors";
-import type { PrimitiveDefinition } from "../../src/core/types";
+} from "../../src/core/catalog/index.ts";
+import { LionReportError } from "../../src/core/errors.ts";
+import type { PrimitiveDefinition } from "../../src/core/types.ts";
 
 const catalog = createBuiltinCatalog();
 

@@ -1,4 +1,4 @@
-import type { TokenSpec } from "./compiler";
+import type { TokenSpec } from "./compiler.ts";
 
 export type BuiltinThemeName = "editorial" | "technical";
 

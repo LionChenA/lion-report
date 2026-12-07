@@ -11,9 +11,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "lint": "oxlint --deny-warnings src tests",
-    "fmt:check": "oxfmt --check src tests",
-    "sync:skill": "node --experimental-strip-types scripts/sync-skill.ts"
+    "lint": "oxlint --deny-warnings src tests scripts",
+    "fmt:check": "oxfmt --check src tests scripts",
+    "sync:skill": "node scripts/sync-skill.ts"
   },
   "dependencies": {
     "astro": "7.4.14",

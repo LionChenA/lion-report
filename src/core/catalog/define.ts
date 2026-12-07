@@ -1,5 +1,5 @@
-import { LionReportError } from "../errors";
-import type { PrimitiveDefinition } from "../types";
+import { LionReportError } from "../errors.ts";
+import type { PrimitiveDefinition } from "../types.ts";
 
 /** L1 token namespaces a primitive may bind (S-01); renderer-agnostic dot-paths. */
 const TOKEN_NAMESPACES: readonly string[] = ["colors.", "rounded.", "spacing.", "typography."];

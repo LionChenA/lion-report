@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Badge",
+  "version": "0.1.0",
+  "description": "Inline status pill with semantic polarity tones.",
+  "entry": "Badge.astro"
+}

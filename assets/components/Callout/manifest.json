@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Callout",
+  "version": "0.1.0",
+  "description": "Themed advisory block for notes, verdicts, cautions, and danger notices.",
+  "entry": "Callout.astro"
+}

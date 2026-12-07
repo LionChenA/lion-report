@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { LionReportError } from "../errors";
+import { LionReportError } from "../errors.ts";
 
 const EXTENSION_MIMES: ReadonlyMap<string, string> = new Map([
   [".png", "image/png"],

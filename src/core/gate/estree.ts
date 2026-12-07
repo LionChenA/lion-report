@@ -1,4 +1,4 @@
-import type { MdAttr } from "./ast";
+import type { MdAttr } from "./ast.ts";
 
 export type JsonValue =
   | string

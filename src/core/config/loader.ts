@@ -1,11 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { LionReportError } from "../errors";
-import type { ReportConfig, ReportLang } from "../types";
-import { DEFAULT_REPORT_CONFIG, ReportConfigLayerSchema } from "./schema";
-import type { ReportConfigOverrides } from "./schema";
-import type { ReportFrontmatter } from "../types";
+import { LionReportError } from "../errors.ts";
+import type { ReportConfig, ReportLang } from "../types.ts";
+import { DEFAULT_REPORT_CONFIG, ReportConfigLayerSchema } from "./schema.ts";
+import type { ReportConfigOverrides } from "./schema.ts";
+import type { ReportFrontmatter } from "../types.ts";
 
 const CONFIG_CODE = "config-invalid";
 

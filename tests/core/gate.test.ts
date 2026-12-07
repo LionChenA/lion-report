@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createBuiltinCatalog } from "../../src/core/catalog";
-import { runGate } from "../../src/core/gate";
+import { createBuiltinCatalog } from "../../src/core/catalog/index.ts";
+import { runGate } from "../../src/core/gate/index.ts";
 
 const gate = (source: string) => runGate(source, createBuiltinCatalog());
 const errorCodes = (source: string) =>

@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AssetManifestSchema, parseAssetManifest } from "../../src/core/assets/manifest";
-import { resolveAssetCatalog } from "../../src/core/assets/resolver";
-import { LionReportError } from "../../src/core/errors";
+import { AssetManifestSchema, parseAssetManifest } from "../../src/core/assets/manifest.ts";
+import { resolveAssetCatalog } from "../../src/core/assets/resolver.ts";
+import { LionReportError } from "../../src/core/errors.ts";
 
 let root: string;
 

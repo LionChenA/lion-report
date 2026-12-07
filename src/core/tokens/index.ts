@@ -1,2 +1,2 @@
-export * from "./compiler";
-export * from "./palettes";
+export * from "./compiler.ts";
+export * from "./palettes.ts";

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { JSONSchema } from "zod/v4/core";
-import { LionReportError } from "../errors";
-import type { PrimitiveDefinition, PrimitiveKind, ReportCatalog, SlotRule } from "../types";
+import { LionReportError } from "../errors.ts";
+import type { PrimitiveDefinition, PrimitiveKind, ReportCatalog, SlotRule } from "../types.ts";
 
 type SchemaNode = JSONSchema.JSONSchema;
 

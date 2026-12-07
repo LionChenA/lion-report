@@ -1,6 +1,6 @@
-import { LionReportError } from "../errors";
-import { BUILTIN_PRIMITIVES } from "./builtin";
-import type { PrimitiveDefinition, ReportCatalog } from "../types";
+import { LionReportError } from "../errors.ts";
+import { BUILTIN_PRIMITIVES } from "./builtin.ts";
+import type { PrimitiveDefinition, ReportCatalog } from "../types.ts";
 
 export interface CatalogOptions {
   readonly allowOverrideNames?: ReadonlySet<string> | undefined;

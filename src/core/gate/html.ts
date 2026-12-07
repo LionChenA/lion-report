@@ -1,5 +1,5 @@
-import { diag, L3_TAGS } from "./ast";
-import type { GateContext, MdNode } from "./ast";
+import { diag, L3_TAGS } from "./ast.ts";
+import type { GateContext, MdNode } from "./ast.ts";
 
 const TAG_NAME_PATTERN = /^<\s*([A-Za-z][A-Za-z0-9-]*)/;
 const EVENT_ATTR_PATTERN = /\son[a-zA-Z]+\s*=/;

@@ -1,0 +1,9 @@
+{
+  "kind": "theme",
+  "schemaVersion": 1,
+  "name": "editorial",
+  "version": "0.1.0",
+  "description": "Warm paper editorial theme with classic serif display headings and generous reading rhythm.",
+  "entry": "DESIGN.md",
+  "extraCss": "theme.css"
+}

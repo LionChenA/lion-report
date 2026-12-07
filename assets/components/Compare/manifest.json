@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Compare",
+  "version": "0.1.0",
+  "description": "GFM comparison table wrapper with safe horizontal scroll, caption, compact mode, and column highlight.",
+  "entry": "Compare.astro"
+}

@@ -1,9 +1,9 @@
-export { defineReportPrimitive } from "./define";
-export { BUILTIN_PRIMITIVES } from "./builtin";
-export { createBuiltinCatalog, createReportCatalog, type CatalogOptions } from "./create";
+export { defineReportPrimitive } from "./define.ts";
+export { BUILTIN_PRIMITIVES } from "./builtin.ts";
+export { createBuiltinCatalog, createReportCatalog, type CatalogOptions } from "./create.ts";
 export {
   exportCatalogJsonSchema,
   formatCatalogPrompt,
   type CatalogJsonSchema,
   type CatalogSchemaEntry,
-} from "./exporters";
+} from "./exporters.ts";

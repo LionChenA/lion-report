@@ -1,0 +1,62 @@
+---
+interface Props {
+  src: string;
+  alt: string;
+  caption?: string;
+  source?: string;
+  width?: "prose" | "wide" | "full";
+}
+
+const { src, alt, caption, source, width = "prose" } = Astro.props;
+---
+
+<figure class="lr-figure" data-width={width}>
+  <img src={src} alt={alt} />
+  {
+    (caption || source) && (
+      <figcaption class="lr-figure-caption">
+        {caption}
+        {caption && source ? " · " : ""}
+        {source && <span class="lr-figure-source">{source}</span>}
+      </figcaption>
+    )
+  }
+</figure>
+
+<style>
+  .lr-figure {
+    margin: var(--spacing-md) 0;
+    min-width: 0;
+  }
+
+  .lr-figure[data-width="wide"] {
+    width: 100%;
+    max-width: min(92ch, 100%);
+  }
+
+  .lr-figure[data-width="full"] {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .lr-figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--rounded-md);
+    border: 1px solid var(--color-border);
+    background: var(--color-card);
+  }
+
+  .lr-figure-caption {
+    margin-top: var(--spacing-xs);
+    padding: var(--spacing-xs) 0;
+    font-size: var(--text-mono);
+    line-height: var(--leading-mono);
+    color: var(--color-muted-foreground);
+  }
+
+  .lr-figure-source {
+    font-family: var(--font-mono);
+  }
+</style>

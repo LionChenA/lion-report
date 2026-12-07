@@ -2,7 +2,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkMdx from "remark-mdx";
-import type { Diagnostic, DiagnosticSeverity, ReportCatalog } from "../types";
+import type { Diagnostic, DiagnosticSeverity, ReportCatalog } from "../types.ts";
 
 /** Minimal structural view of the mdast/MDX AST; untrusted input, narrowed structurally. */
 export interface MdPoint {

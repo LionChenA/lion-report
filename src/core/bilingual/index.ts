@@ -1,2 +1,2 @@
-export * from "./pair";
-export * from "./toc";
+export * from "./pair.ts";
+export * from "./toc.ts";

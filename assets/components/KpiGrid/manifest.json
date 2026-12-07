@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "KpiGrid",
+  "version": "0.1.0",
+  "description": "Responsive grid of 1-8 KPI metric cards with tabular numerals and semantic polarity.",
+  "entry": "KpiGrid.astro"
+}

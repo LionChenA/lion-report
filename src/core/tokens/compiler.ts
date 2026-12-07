@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parse as parseYaml } from "yaml";
-import { splitFrontmatter } from "../config/frontmatter";
-import { LionReportError } from "../errors";
+import { splitFrontmatter } from "../config/frontmatter.ts";
+import { LionReportError } from "../errors.ts";
 
 /** Fixed semantic color roles (S-02): 12 light keys + 12 matching `-dark` keys per DESIGN.md. */
 export const COLOR_ROLES = [

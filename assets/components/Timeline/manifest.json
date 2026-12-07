@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Timeline",
+  "version": "0.1.0",
+  "description": "Chronological event list with per-item status indicators and monospace timestamps.",
+  "entry": "Timeline.astro"
+}

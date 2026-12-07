@@ -1,0 +1,8 @@
+{
+  "kind": "component",
+  "schemaVersion": 1,
+  "name": "Figure",
+  "version": "0.1.0",
+  "description": "Self-closing local-media figure with width modes, caption, and attribution source.",
+  "entry": "Figure.astro"
+}

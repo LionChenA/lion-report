@@ -1,4 +1,4 @@
-import type { ReportLang } from "../types";
+import type { ReportLang } from "../types.ts";
 
 export interface SlugOptions {
   readonly langPrefix?: ReportLang | undefined;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseDocumentFrontmatter } from "../../src/core/config/frontmatter";
-import { resolveEffectiveBuildOptions } from "../../src/core/config/loader";
-import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema";
-import { LionReportError } from "../../src/core/errors";
-import type { ExitCode } from "../../src/core/types";
+import { parseDocumentFrontmatter } from "../../src/core/config/frontmatter.ts";
+import { resolveEffectiveBuildOptions } from "../../src/core/config/loader.ts";
+import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema.ts";
+import { LionReportError } from "../../src/core/errors.ts";
+import type { ExitCode } from "../../src/core/types.ts";
 
 async function expectLionError(
   run: () => Promise<unknown> | unknown,

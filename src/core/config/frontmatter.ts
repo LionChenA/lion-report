@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parse as parseYaml } from "yaml";
-import { LionReportError } from "../errors";
-import type { Diagnostic, ReportFrontmatter } from "../types";
+import { LionReportError } from "../errors.ts";
+import type { Diagnostic, ReportFrontmatter } from "../types.ts";
 
 export const ReportFrontmatterSchema = z
   .object({

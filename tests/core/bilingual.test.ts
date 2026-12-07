@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { validateBilingualPair } from "../../src/core/bilingual/pair";
-import { extractTocEntries, slugifyHeading } from "../../src/core/bilingual/toc";
-import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema";
-import { LionReportError } from "../../src/core/errors";
-import type { ReportConfig } from "../../src/core/types";
+import { validateBilingualPair } from "../../src/core/bilingual/pair.ts";
+import { extractTocEntries, slugifyHeading } from "../../src/core/bilingual/toc.ts";
+import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema.ts";
+import { LionReportError } from "../../src/core/errors.ts";
+import type { ReportConfig } from "../../src/core/types.ts";
 
 const CONFIG: ReportConfig = {
   ...DEFAULT_REPORT_CONFIG,

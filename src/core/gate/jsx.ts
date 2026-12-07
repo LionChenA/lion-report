@@ -1,7 +1,7 @@
-import { diag, L3_TAGS } from "./ast";
-import type { GateContext, MdNode } from "./ast";
-import { scanAllowlistAttrs, scanForeignAttrs, scanPrimitiveAttrs } from "./attrs";
-import type { PrimitiveDefinition } from "../types";
+import { diag, L3_TAGS } from "./ast.ts";
+import type { GateContext, MdNode } from "./ast.ts";
+import { scanAllowlistAttrs, scanForeignAttrs, scanPrimitiveAttrs } from "./attrs.ts";
+import type { PrimitiveDefinition } from "../types.ts";
 
 const BADGE_BLOCK_CHILD_TYPES: ReadonlySet<string> = new Set([
   "mdxJsxFlowElement",

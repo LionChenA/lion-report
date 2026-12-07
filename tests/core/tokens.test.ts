@@ -4,9 +4,9 @@ import {
   compileDesignMdTokens,
   compileTokenSpec,
   type SemanticColorRole,
-} from "../../src/core/tokens/compiler";
-import { BUILTIN_TOKEN_SPECS } from "../../src/core/tokens/palettes";
-import { LionReportError } from "../../src/core/errors";
+} from "../../src/core/tokens/compiler.ts";
+import { BUILTIN_TOKEN_SPECS } from "../../src/core/tokens/palettes.ts";
+import { LionReportError } from "../../src/core/errors.ts";
 
 type PaletteRow = readonly [SemanticColorRole, string, string];
 
