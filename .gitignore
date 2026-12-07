@@ -10,6 +10,8 @@
 node_modules/
 dist/
 .astro/
+coverage/
+*.tsbuildinfo
 
 # git-reactor derived state (never commit)
 .git/reactor/

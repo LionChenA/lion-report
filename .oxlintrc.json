@@ -1,0 +1,18 @@
+{
+  "plugins": ["eslint", "typescript", "import", "oxc"],
+  "rules": {
+    "no-explicit-any": "error",
+    "no-non-null-assertion": "error",
+    "consistent-type-imports": "error",
+    "ban-ts-comment": "error",
+    "import/no-default-export": "error"
+  },
+  "overrides": [
+    {
+      "files": ["vitest.config.ts", "astro.config.*"],
+      "rules": {
+        "import/no-default-export": "off"
+      }
+    }
+  ]
+}

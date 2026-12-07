@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import { validateBilingualPair } from "../../src/core/bilingual/pair";
+import { extractTocEntries, slugifyHeading } from "../../src/core/bilingual/toc";
+import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema";
+import { LionReportError } from "../../src/core/errors";
+import type { ReportConfig } from "../../src/core/types";
+
+const CONFIG: ReportConfig = {
+  ...DEFAULT_REPORT_CONFIG,
+  defaults: { ...DEFAULT_REPORT_CONFIG.defaults, theme: "technical", template: "research" },
+};
+
+function expectLionError(run: () => unknown, code: string, exitCode: 1 | 2): void {
+  try {
+    run();
+  } catch (error) {
+    if (!(error instanceof LionReportError)) throw error;
+    expect(error.code).toBe(code);
+    expect(error.exitCode).toBe(exitCode);
+    return;
+  }
+  expect.fail(`expected LionReportError ${code}`);
+}
+
+describe("validateBilingualPair", () => {
+  it("resolves distinct langs and shares template & theme", () => {
+    const resolution = validateBilingualPair(
+      { title: "报告", lang: "zh" },
+      { title: "Report", lang: "en" },
+      { config: CONFIG },
+    );
+    expect(resolution).toEqual({
+      lang: "zh",
+      altLang: "en",
+      template: "research",
+      theme: "technical",
+    });
+  });
+
+  it("lets CLI override the shared template & theme", () => {
+    const resolution = validateBilingualPair(
+      { title: "报告", lang: "zh" },
+      { title: "Report", lang: "en" },
+      { cli: { template: "brief", theme: "editorial" }, config: CONFIG },
+    );
+    expect(resolution.template).toBe("brief");
+    expect(resolution.theme).toBe("editorial");
+  });
+
+  it("falls back to config.defaults.lang on both sides and then conflicts", () => {
+    expectLionError(
+      () => validateBilingualPair({ title: "一" }, { title: "one" }, { config: CONFIG }),
+      "bilingual-lang-conflict",
+      1,
+    );
+  });
+
+  it("rejects explicit identical langs and CLI-forced identical langs", () => {
+    expectLionError(
+      () =>
+        validateBilingualPair(
+          { title: "一", lang: "en" },
+          { title: "one", lang: "en" },
+          { config: CONFIG },
+        ),
+      "bilingual-lang-conflict",
+      1,
+    );
+    expectLionError(
+      () =>
+        validateBilingualPair(
+          { title: "一" },
+          { title: "one", lang: "en" },
+          { cli: { lang: "en" }, config: CONFIG },
+        ),
+      "bilingual-lang-conflict",
+      1,
+    );
+  });
+});
+
+describe("slugifyHeading", () => {
+  const cases: readonly { readonly text: string; readonly expected: string }[] = [
+    { text: "Getting Started!", expected: "getting-started" },
+    { text: "安装指南", expected: "安装指南" },
+    { text: "2. 性能对比", expected: "2-性能对比" },
+    { text: "  Multi   Space  ", expected: "multi-space" },
+    { text: "KPI & ROI 分析", expected: "kpi-roi-分析" },
+  ];
+
+  it.each(cases)("slugs $text -> $expected", ({ text, expected }) => {
+    expect(slugifyHeading(text)).toBe(expected);
+  });
+
+  it("applies language prefixes and dedupes with -1 suffixes", () => {
+    expect(slugifyHeading("概览", { langPrefix: "zh" })).toBe("zh-概览");
+    expect(slugifyHeading("Overview", { langPrefix: "en" })).toBe("en-overview");
+    const seen = new Map<string, number>();
+    expect(slugifyHeading("Same", { seen })).toBe("same");
+    expect(slugifyHeading("Same", { seen })).toBe("same-1");
+    expect(slugifyHeading("Same", { seen })).toBe("same-2");
+  });
+});
+
+describe("extractTocEntries", () => {
+  it("builds the h2/h3 tree with slugged ids", () => {
+    const doc = [
+      "## 安装指南",
+      "intro",
+      "### 环境要求",
+      "### 快速开始",
+      "## 性能对比",
+      "### 基准数据",
+    ].join("\n");
+    const entries = extractTocEntries(doc);
+    expect(entries.map((e) => [e.id, e.text, e.depth])).toEqual([
+      ["安装指南", "安装指南", 2],
+      ["性能对比", "性能对比", 2],
+    ]);
+    expect(entries[0]?.children.map((c) => c.id)).toEqual(["环境要求", "快速开始"]);
+    expect(entries[1]?.children.map((c) => c.id)).toEqual(["基准数据"]);
+  });
+
+  it("skips headings inside fenced code blocks", () => {
+    const doc = [
+      "## Real One",
+      "",
+      "```ts",
+      "## Fake In Code",
+      "### Also Fake",
+      "```",
+      "",
+      "## Real Two",
+    ].join("\n");
+    const entries = extractTocEntries(doc);
+    expect(entries.map((e) => e.id)).toEqual(["real-one", "real-two"]);
+  });
+
+  it("strips closing hashes and supports language prefixes", () => {
+    const entries = extractTocEntries("## Closed Hash ##\n### 子标题", { langPrefix: "zh" });
+    expect(entries[0]?.id).toBe("zh-closed-hash");
+    expect(entries[0]?.children[0]?.id).toBe("zh-子标题");
+  });
+
+  it("dedupes duplicate headings within one pane", () => {
+    const entries = extractTocEntries("## Same\n## Same\n### Same");
+    expect(entries.map((e) => e.id)).toEqual(["same", "same-1"]);
+    expect(entries[1]?.children[0]?.id).toBe("same-2");
+  });
+
+  it("returns no entries for prose, h1 lines, and hash-less runs", () => {
+    expect(extractTocEntries("Just prose.\n\n- a list\n# h1 ignored\n##NoSpace")).toEqual([]);
+  });
+});
