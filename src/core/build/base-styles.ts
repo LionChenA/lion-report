@@ -10,7 +10,11 @@ html {
   line-height: var(--leading-body);
 }
 
-body { margin: 0; }
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
 
 img, svg, video { max-width: 100%; height: auto; }
 

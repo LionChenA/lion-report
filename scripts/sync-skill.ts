@@ -44,10 +44,11 @@ export async function runSyncSkill(
   const writeOut = io.stdout ?? ((chunk: string) => process.stdout.write(chunk));
   const writeErr = io.stderr ?? ((chunk: string) => process.stderr.write(chunk));
 
+  const normalizedArgv = argv[0] === "--" ? argv.slice(1) : [...argv];
   let parsed;
   try {
     parsed = parseArgs({
-      args: [...argv],
+      args: [...normalizedArgv],
       allowPositionals: false,
       strict: true,
       options: {

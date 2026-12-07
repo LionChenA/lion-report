@@ -4,7 +4,7 @@ id: I-01
 kind: issue
 subkind: plan
 phase: exploring
-state: open
+state: done
 depends_on: [D-03]
 ack:
   D-03: a3cea704f79da9d1
@@ -39,6 +39,6 @@ hint = "Add at least one entry to `anchors:` in frontmatter or downgrade `phase`
 
 ## Steps
 
-- [ ] Wait for `S-01`, `S-02`, or `S-03` to reach `lattice` with concrete `anchors:` entries.
-- [ ] Write the rule file and dry-run `git-reactor rule check-draft` before it goes live.
-- [ ] Run `git-reactor check` to confirm the rule bites on real lattice nodes.
+- [x] Waited for `S-01`, `S-02`, and `S-03` to reach `lattice` with concrete `anchors:` entries (S-01: 4, S-02: 9, S-03: 8).
+- [x] Wrote `.reactor/rules/01-lattice-anchors.toml` and dry-ran `git-reactor rule check-draft` before it went live.
+- [x] Ran `git-reactor check` to confirm the rule bites on real lattice nodes.

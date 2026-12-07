@@ -180,6 +180,11 @@ describe("workspace helpers and sync-skill script", () => {
     expect(
       await runSyncSkill(["--check", "--target", skillPath], { stdout: (c) => cleanOut.push(c) }),
     ).toBe(0);
+    expect(
+      await runSyncSkill(["--", "--check", "--target", skillPath], {
+        stdout: (c) => cleanOut.push(c),
+      }),
+    ).toBe(0);
 
     await writeFile(join(workspace, "broken-skill.md"), "# No markers here\n", "utf8");
     expect(

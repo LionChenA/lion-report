@@ -14,16 +14,18 @@
   D-02  Decision  Pillar 2: Themes, config, bilingual/media <- P-01, R-01
   D-03  Decision  Pillar 3: Core-Shell 1A & governance seam <- P-01, R-01
 
-================ FROZEN SPECS (phase: stone, 0 holes) =================
+================ BOUND SPECS (phase: lattice, 0 holes) ================
   S-01  Spec      L4 7-primitive catalog & Safe MDX gate    <- D-01, R-01
-                  [future lattice: src/core/{catalog,gate}]
+                  [anchors: src/core/{catalog,gate}/*]
   S-02  Spec      L1 themes, templates, config & assets     <- D-02, R-01
-                  [future lattice: src/core/{config,tokens,assets}, assets/]
+                  [anchors: src/core/{config,tokens,bilingual,media,assets},
+                           assets/{themes,templates}/*]
   S-03  Spec      Core-Shell 1A CLI, pipeline & Playground  <- D-03, R-01, S-01, S-02
-                  [future lattice: src/{cordis,bin,core/build,renderer/astro}, src/core/guard]
+                  [anchors: src/{cordis,bin,core/{guard,build,workspace},
+                           renderer/astro}, scripts/sync-skill.ts]
 
-================ EXPLORING WORK ITEMS (phase: exploring) ==============
-  I-01  Issue     Deferred lattice anchor rule (open plan)  <- D-03
+================ CLOSED WORK ITEMS (I-01, state: done) ================
+  I-01  Issue     Lattice anchor rule landed (.reactor/rules/) <- D-03
 
 ================ OUTSIDE THE GRAPH (gitignored) =======================
   .scratch/demo-v0/  wayfinder map + 4 decision tickets (01-04 all resolved;
@@ -35,8 +37,8 @@
 - `premises/` - exogenous charter (`P-01`, `phase: stone`)
 - `research/` - empirical probe baseline (`R-01`, `phase: stone`) + unmarked raw evidence under `research/evidence/`
 - `decisions/` - three-pillar architecture verdicts (`D-01`, `D-02`, `D-03`, all `phase: stone`)
-- `specs/` - code-aligned engineering contracts (`S-01`, `S-02`, `S-03`, all `phase: stone` with zero open `[?...]` holes)
-- `issues/` - actionable work items (`I-01`, `kind: issue`, `subkind: plan`, `state: open`)
+- `specs/` - code-aligned engineering contracts (`S-01`, `S-02`, `S-03`, all `phase: lattice`, anchored to real `src/**` + `assets/**` files, zero open `[?...]` holes)
+- `issues/` - work items (`I-01`, `kind: issue`, `subkind: plan`, `state: done`; landed `.reactor/rules/01-lattice-anchors.toml`)
 
 ## Deep-Module Granularity Rule
 

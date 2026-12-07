@@ -2,15 +2,33 @@
 reactor: true
 id: S-02
 kind: spec
-phase: stone
+phase: lattice
 depends_on: [D-02, R-01]
+anchors:
+  - path: "src/core/config/index.ts"
+    co_change: true
+  - path: "src/core/tokens/index.ts"
+    co_change: true
+  - path: "src/core/bilingual/index.ts"
+  - path: "src/core/media/index.ts"
+    co_change: true
+  - path: "src/core/assets/index.ts"
+    co_change: true
+  - path: "assets/themes/editorial/DESIGN.md"
+  - path: "assets/themes/technical/DESIGN.md"
+  - path: "assets/templates/brief/Template.astro"
+  - path: "assets/templates/research/Template.astro"
 ack:
   D-02: 27cf1240d3a0c9ec
   R-01: 32a6de5baf21b529
+  "src/core/assets/index.ts": f10d529c1197b615
+  "src/core/config/index.ts": 8a65280285a2a207
+  "src/core/media/index.ts": 7dd2cc3ce2ef7e50
+  "src/core/tokens/index.ts": caad321c5a7e65e0
 ---
 # S-02 · L1 Themes, Templates, Policy Config, Bilingual & Asset Contract
 
-> Crystallized normative specification from Wayfinder Ticket 03 (`phase: stone`, zero open holes). Governs `ReportConfig`, Frontmatter, built-in templates and `DESIGN.md` themes, dual-file `--alt` bilingual merge, local media/SVG inlining, and 5-level `AssetResolver`; intended future `lattice` anchors: `src/core/{config,tokens,assets}` and `assets/{themes,templates,components}/`.
+> Crystallized normative specification from Wayfinder Ticket 03 (`phase: stone`, zero open holes). Governs `ReportConfig`, Frontmatter, built-in templates and `DESIGN.md` themes, dual-file `--alt` bilingual merge, local media/SVG inlining, and 5-level `AssetResolver`; `lattice` anchors: `src/core/{config,tokens,bilingual,media,assets}` and `assets/{themes,templates}/`.
 
 ## ReportConfig Policy Layer & Precedence
 

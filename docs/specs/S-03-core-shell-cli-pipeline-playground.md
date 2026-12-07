@@ -2,17 +2,32 @@
 reactor: true
 id: S-03
 kind: spec
-phase: stone
+phase: lattice
 depends_on: [D-03, R-01, S-01, S-02]
+anchors:
+  - path: "src/core/guard/index.ts"
+    co_change: true
+  - path: "src/core/build/index.ts"
+    co_change: true
+  - path: "src/core/workspace/index.ts"
+  - path: "src/renderer/astro/src/pages/index.astro"
+  - path: "src/cordis/index.ts"
+    co_change: true
+  - path: "src/bin/cli.ts"
+  - path: "src/bin/vanilla.ts"
+  - path: "scripts/sync-skill.ts"
 ack:
   D-03: a3cea704f79da9d1
   R-01: 32a6de5baf21b529
-  S-01: 53793a1b7e856a32
-  S-02: 5b8268a6ea50d1e4
+  S-01: 753fb6b9c904e40e
+  S-02: d4906944594da05c
+  "src/cordis/index.ts": 1efc055a092c0f67
+  "src/core/build/index.ts": d057de44b2f5f039
+  "src/core/guard/index.ts": d6e84a1e183c7d27
 ---
 # S-03 · Core-Shell 1A CLI, Build Pipeline, Guard & Playground Contract
 
-> Crystallized normative specification from Wayfinder Ticket 04 (`phase: stone`, zero open holes; completes the Demo v0 spec triad alongside `S-01` and `S-02`). Governs CLI commands, exit codes, JSON envelopes, Core-Shell 1A Fiber lifecycle, Astro 7 build/dev wiring, the Single-File Guard, Playground dual-route isolation, and progressive-disclosure cold-pool skill boundaries; intended future `lattice` anchors: `src/{cordis,bin,core/build,renderer/astro}` and `src/core/guard`.
+> Crystallized normative specification from Wayfinder Ticket 04 (`phase: stone`, zero open holes; completes the Demo v0 spec triad alongside `S-01` and `S-02`). Governs CLI commands, exit codes, JSON envelopes, Core-Shell 1A Fiber lifecycle, Astro 7 build/dev wiring, the Single-File Guard, Playground dual-route isolation, and progressive-disclosure cold-pool skill boundaries; `lattice` anchors: `src/{cordis,bin,core/{guard,build,workspace},renderer/astro}` and `scripts/sync-skill.ts`.
 
 ## CLI Command Surface, Exit Codes & Agent-Native Output
 

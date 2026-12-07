@@ -2,15 +2,26 @@
 reactor: true
 id: S-01
 kind: spec
-phase: stone
+phase: lattice
 depends_on: [D-01, R-01]
+anchors:
+  - path: "src/core/catalog/index.ts"
+    co_change: true
+  - path: "src/core/catalog/builtin.ts"
+    co_change: true
+  - path: "src/core/gate/index.ts"
+    co_change: true
+  - path: "src/core/gate/jsx.ts"
 ack:
   D-01: dc3f5ede9f887f87
   R-01: 32a6de5baf21b529
+  "src/core/catalog/builtin.ts": c55a584c9167e5a5
+  "src/core/catalog/index.ts": 86da8a0ecdbe3592
+  "src/core/gate/index.ts": 16f4031d13a840d2
 ---
 # S-01 · L4 7-Primitive Catalog & Safe MDX AST Hard Gate Contract
 
-> Crystallized normative specification from Wayfinder Ticket 02 (`phase: stone`, zero open holes). Governs primitive registration, the built-in 7-primitive catalog, the zero-import Safe MDX AST hard gate, and derived catalog outputs; intended future `lattice` anchors: `src/core/{catalog,gate}` and built-in primitive schemas.
+> Crystallized normative specification from Wayfinder Ticket 02 (`phase: stone`, zero open holes). Governs primitive registration, the built-in 7-primitive catalog, the zero-import Safe MDX AST hard gate, and derived catalog outputs; `lattice` anchors: `src/core/{catalog,gate}` and built-in primitive schemas.
 
 ## Catalog Registration & L1 Token Binding
 
