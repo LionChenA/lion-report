@@ -16,13 +16,13 @@ ack:
 
 The report factory needs clean plugin and Playground extensibility without locking core report compilation into any IoC framework or bloating daily agent sessions with heavy design libraries. At the same time, its contract graph must split cleanly along real change axes without degenerating into either one monolithic spec or dozens of tiny stubs. This pillar locks down runtime layering, tooling, skill boundaries, and documentation governance.
 
-## Verdict 1 · Core-Shell 1A Architecture & Dual Surface Isolation
+## Verdict 1 · Core-Shell 1A Architecture & Single-Route Dev Isolation
 
 The repository adopts Core-Shell 1A with Astro 7 as the single static renderer:
 
 - `src/core/` stays 100% pure Vanilla TypeScript owning gate, catalog, token, config, asset resolution, build wiring, and single-file guard logic; it must never `import 'cordis'`.
 - `src/cordis/` acts solely as a thin Fiber adapter hosting CLI commands and plugin asset registration, while `src/bin/vanilla.ts` preserves a real zero-Cordis escape hatch accepting plain data.
-- Production `build` and `dev` Playground isolate the pure isomorphic report surface (`/`) from the thin Vanilla control shell (`/__playground`), ensuring zero control chrome leaks into built artifacts.
+- `dev` renders the pure isomorphic report directly on `/` (zero `<iframe>`, no `/__playground` route) while workbench controls stay isolated inside an official Astro Dev Toolbar App (`addDevToolbarApp` Shadow DOM, physically absent from `build()`), paired with a Schema-generated bilingual Master Guide & Benchmark (`.lion-report/guide.{zh,en}.mdx`, scaffolded on `init` and auto-synced in `dev`), ensuring zero control chrome leaks into built artifacts.
 
 ## Verdict 2 · Toolchain & Cordis 4 RC Lifecycle Discipline
 
@@ -43,6 +43,7 @@ Open planning stays in gitignored `.scratch/demo-v0/` (`wayfinder`) and crystall
 - **React/Vue/Svelte/Tailwind/shadcn or heavyweight design dependencies**: rejected as overbuilt for a static single-file report compiler.
 - **Separate top-level `lion-report-author` skill package**: rejected in favor of single-entry progressive disclosure (`SKILL.md` default production flow + on-demand `references/asset-authoring.md`), keeping the skill gateway concise while preserving zero Web-Dev noise during normal report builds.
 - **Micro-card DAG fragmentation (15+ tiny 15-line stubs)**: rejected because metadata `ack:` churn outweighs prose value and fragments reading comprehension.
+- **`/__playground` `<iframe>` wrapper shell (retired post-Demo v0)**: the outer Vanilla shell collided with the official `<astro-dev-toolbar>` (double toolbar), clipped `Cmd+P` print preview, and lost anchor URL navigation; the single-route `/` + `addDevToolbarApp` workbench keeps dev chrome physically out of `build()` without any of these costs.
 
 ## Consequences & Downstream Binding
 

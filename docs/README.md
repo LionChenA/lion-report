@@ -21,7 +21,7 @@
                   [anchors: src/core/{config,tokens,bilingual,media,assets},
                            assets/{themes,templates}/*]
   S-03  Spec      Core-Shell 1A CLI, pipeline & Playground  <- D-03, R-01, S-01, S-02
-                  [anchors: src/{cordis,bin,core/{guard,build,workspace},
+                  [anchors: src/{cordis,bin,core/{guard,showcase,build,workspace},
                            renderer/astro}, scripts/sync-skill.ts]
 
 ================ CLOSED WORK ITEMS (I-01, state: done) ================

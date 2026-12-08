@@ -92,7 +92,7 @@ export function escapeBareBraces(source: string): string {
 }
 
 export interface HeadingIdOptions {
-  readonly bilingual: boolean;
+  readonly bilingual: boolean | (() => boolean);
 }
 
 interface HastHeadingNode {
@@ -117,8 +117,10 @@ export function createHeadingIdHastPlugin(options: HeadingIdOptions): () => unkn
         const astro = ctx.data.astro;
         if (astro === undefined) return;
         const rawLang = astro.frontmatter?.["lrLang"];
+        const isBilingual =
+          typeof options.bilingual === "function" ? options.bilingual() : options.bilingual;
         const langPrefix =
-          options.bilingual && (rawLang === "zh" || rawLang === "en") ? rawLang : undefined;
+          isBilingual && (rawLang === "zh" || rawLang === "en") ? rawLang : undefined;
         let seen = seenByRender.get(astro);
         if (seen === undefined) {
           seen = new Map<string, number>();

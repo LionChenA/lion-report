@@ -8,5 +8,6 @@ export * from "./bilingual/index.ts";
 export * from "./media/index.ts";
 export * from "./assets/index.ts";
 export * from "./guard/index.ts";
+export * from "./showcase/index.ts";
 export * from "./build/index.ts";
 export * from "./workspace/index.ts";

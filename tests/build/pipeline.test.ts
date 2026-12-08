@@ -211,30 +211,19 @@ describe("buildReport", () => {
 });
 
 describe("startDevServer", () => {
-  it("serves the kitchen-sink report on / and the playground shell on /__playground", async () => {
+  it("serves the auto-generated bilingual showcase on / without /__playground iframe shell", async () => {
     const handle = await startDevServer({ ...baseOptions() });
     try {
+      expect(handle.toolbarEnabled).toBe(true);
       const report = await fetch(handle.url);
       expect(report.status).toBe(200);
       const reportHtml = await report.text();
       expect(reportHtml).toContain("lr-prose");
+      expect(reportHtml).toContain('data-lang-pane="zh"');
+      expect(reportHtml).toContain('data-lang-pane="en"');
       expect(reportHtml).not.toContain("<iframe");
-      const playground = await fetch(handle.playgroundUrl);
-      expect(playground.status).toBe(200);
-      const playgroundHtml = await playground.text();
-      expect(playgroundHtml).toContain("<iframe");
-      const post = await fetch(`${handle.url}__playground/api/state`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lang: "en", theme: "technical" }),
-      });
-      expect(post.status).toBe(200);
-      await expect(post.json()).resolves.toMatchObject({
-        ok: true,
-        state: { lang: "en", theme: "technical" },
-      });
-      const switchedHtml = await (await fetch(handle.url)).text();
-      expect(switchedHtml).toContain("#F6F8FA");
+      const removedShell = await fetch(`${handle.url}__playground`);
+      expect(removedShell.status).toBe(404);
     } finally {
       await handle.stop();
     }

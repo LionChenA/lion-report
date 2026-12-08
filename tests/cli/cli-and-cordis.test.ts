@@ -66,6 +66,17 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     const initEnv = JSON.parse(cap1.stdout.join("")) as CliJsonEnvelope;
     expect(initEnv).toMatchObject({ ok: true, command: "init", exitCode: 0 });
     expect(initEnv.output).toMatchObject({ lang: "en", template: "research" });
+    expect((await stat(join(workspace, ".lion-report", "guide.zh.mdx"))).isFile()).toBe(true);
+    expect((await stat(join(workspace, ".lion-report", "guide.en.mdx"))).isFile()).toBe(true);
+    expect((await stat(join(workspace, ".lion-report", "showcase.svg"))).isFile()).toBe(true);
+
+    const capGuideCheck = makeIo(workspace);
+    expect(
+      await runCli(
+        ["check", ".lion-report/guide.zh.mdx", "--alt", ".lion-report/guide.en.mdx", "--json"],
+        capGuideCheck.io,
+      ),
+    ).toBe(0);
 
     const cap2 = makeIo(workspace);
     expect(await runCli(["init"], cap2.io)).toBe(2);

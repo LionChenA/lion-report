@@ -200,13 +200,10 @@ export async function runDevCommand(input: {
     pluginPrimitives: report.getPluginPrimitives(),
   });
   try {
-    const info =
-      options.noPlayground === true
-        ? handle.url
-        : `${handle.url} (playground: ${handle.playgroundUrl})`;
+    const info = handle.toolbarEnabled ? `${handle.url} (Astro Dev Toolbar workbench)` : handle.url;
     writeStdout(`${formatCliSuccessText("dev", info)}\n`);
     if (options.open === true) {
-      openBrowser(options.noPlayground === true ? handle.url : handle.playgroundUrl);
+      openBrowser(handle.url);
     }
     await waitForShutdown(io.signal);
   } finally {

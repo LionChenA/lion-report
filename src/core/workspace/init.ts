@@ -2,6 +2,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { errnoStyleCode } from "../build/fs-utils.ts";
 import { LionReportError } from "../errors.ts";
+import { buildProjectShowcaseBundle, materializeShowcaseFiles } from "../showcase/index.ts";
 import type { ReportLang } from "../types.ts";
 
 export type InitTemplateName = "brief" | "research";
@@ -11,12 +12,17 @@ export interface InitReportWorkspaceOptions {
   readonly template?: InitTemplateName | undefined;
   readonly lang?: ReportLang | undefined;
   readonly force?: boolean | undefined;
+  readonly userConfigDir?: string | undefined;
+  readonly builtinAssetsDir?: string | undefined;
 }
 
 export interface InitReportWorkspaceResult {
   readonly targetDir: string;
   readonly reportPath: string;
   readonly configPath: string;
+  readonly guideZhPath: string;
+  readonly guideEnPath: string;
+  readonly showcaseSvgPath: string;
   readonly template: InitTemplateName;
   readonly lang: ReportLang;
 }
@@ -50,14 +56,14 @@ summary: "Minimal valid report exercising Frontmatter, Callout, and KpiGrid prim
 
 ## Overview
 
-<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report check report.mdx\` or \`lion-report build report.mdx\`.</Callout>
+<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report dev report.mdx\` for live preview, or inspect the auto-generated full-feature guide in \`.lion-report/guide.en.mdx\`.</Callout>
 
-<KpiGrid columns={2} items={[{ label: "Primitives", value: "2", tone: "success" }, { label: "Status", value: "Ready", tone: "neutral" }]} />
+<KpiGrid columns={2} items={[{ label: "Primitives", value: "7", tone: "success" }, { label: "Status", value: "Ready", tone: "neutral" }]} />
 
 ## Next Steps
 
+- Open \`lion-report dev report.mdx\` and use the bottom Astro Dev Toolbar to toggle between your report and the Master Guide.
 - Customize theme and template settings in \`.lion-report/config.json\`.
-- Run \`lion-report catalog --prompt\` to inspect all available primitives.
 `;
   }
   return `---
@@ -70,14 +76,14 @@ summary: "包含 Frontmatter、Callout 与 KpiGrid 原语的最小可用报告�
 
 ## 概览
 
-<Callout tone="info" title="开始编写">编辑 report.mdx 后执行 \`lion-report check report.mdx\` 或 \`lion-report build report.mdx\`。</Callout>
+<Callout tone="info" title="开始编写">编辑 report.mdx 并运行 \`lion-report dev report.mdx\` 实时热更新预览；完整原语用法与基准母版已自动生成于 \`.lion-report/guide.zh.mdx\`。</Callout>
 
-<KpiGrid columns={2} items={[{ label: "已启用原语", value: "2", tone: "success" }, { label: "状态", value: "就绪", tone: "neutral" }]} />
+<KpiGrid columns={2} items={[{ label: "内置原语", value: "7", tone: "success" }, { label: "状态", value: "就绪", tone: "neutral" }]} />
 
 ## 下一步
 
+- 运行 \`lion-report dev report.mdx\`，通过页面底部 Astro Dev Toolbar 随时切换主题、模板、双语及「当前报告 ↔ 全量母版指南」。
 - 在 \`.lion-report/config.json\` 中调整默认主题与模板。
-- 运行 \`lion-report catalog --prompt\` 查看全部可用原语契约。
 `;
 }
 
@@ -115,5 +121,23 @@ export async function initReportWorkspace(
   const configJson = `${JSON.stringify({ defaults: { lang, template, theme: "editorial" } }, null, 2)}\n`;
   await writeFile(configPath, configJson, "utf8");
 
-  return { targetDir, reportPath, configPath, template, lang };
+  const showcaseBundle = await buildProjectShowcaseBundle({
+    projectRoot: targetDir,
+    userConfigDir: options.userConfigDir,
+    builtinAssetsDir: options.builtinAssetsDir,
+    template,
+    theme: "editorial",
+  });
+  const guidePaths = await materializeShowcaseFiles(configDir, showcaseBundle);
+
+  return {
+    targetDir,
+    reportPath,
+    configPath,
+    guideZhPath: guidePaths.guideZhPath,
+    guideEnPath: guidePaths.guideEnPath,
+    showcaseSvgPath: guidePaths.showcaseSvgPath,
+    template,
+    lang,
+  };
 }

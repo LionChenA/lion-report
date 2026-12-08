@@ -70,7 +70,7 @@ export async function runInitCommand(input: {
     lang: parseLangOption(input.options.lang),
     force: input.options.force === true,
   });
-  const summary = `scaffolded ${result.reportPath} (${result.template}, ${result.lang})`;
+  const summary = `scaffolded ${result.reportPath} + .lion-report/guide.{zh,en}.mdx (${result.template}, ${result.lang})`;
   if (input.options.json === true) {
     return formatCliJsonEnvelope({
       ok: true,

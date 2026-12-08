@@ -188,8 +188,11 @@ describe("lion-report CLI error tiers, guard failure, and dev lifecycle", () => 
     const url = await readyUrl;
     const page = await fetch(url);
     expect(page.status).toBe(200);
-    const pg = await fetch(`${url}__playground`);
-    expect(pg.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain('data-lang-pane="zh"');
+    expect(html).not.toContain("<iframe");
+    const removedPg = await fetch(`${url}__playground`);
+    expect(removedPg.status).toBe(404);
     controller.abort();
     expect(await devPromise).toBe(0);
     await expect(fetch(url)).rejects.toThrow();

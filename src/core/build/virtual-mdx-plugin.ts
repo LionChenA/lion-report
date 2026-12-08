@@ -118,7 +118,8 @@ async function rewriteFigureTags(
 async function loadMdxBody(state: VirtualDocState, which: "primary" | "alt"): Promise<string> {
   const sourcePath = which === "primary" ? state.primarySourcePath : state.altSourcePath;
   if (sourcePath === undefined) return ALT_PLACEHOLDER_BODY;
-  const raw = await readFile(sourcePath, "utf8");
+  const stagedPath = which === "primary" ? state.primaryAbs : state.altAbs;
+  const raw = await readFile(stagedPath, "utf8");
   const body = splitFrontmatter(raw).body;
   const ext = which === "primary" ? state.primaryExt : state.altExt;
   const escaped = ext === ".md" ? escapeBareBraces(body) : body;
