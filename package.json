@@ -8,30 +8,44 @@
   "bin": {
     "lion-report": "./src/bin/cli.ts"
   },
+  "exports": {
+    ".": "./src/core/index.ts",
+    "./slides": "./src/slides/index.ts",
+    "./cordis": "./src/cordis/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "lint": "oxlint --deny-warnings src tests scripts",
     "fmt:check": "oxfmt --check src tests scripts",
-    "sync:skill": "node scripts/sync-skill.ts"
+    "sync:skill": "node scripts/sync-skill.ts",
+    "sync:slides-skill": "node scripts/sync-slides-skill.ts"
   },
   "dependencies": {
-    "astro": "7.4.14",
     "@astrojs/mdx": "8.1.6",
-    "cordis": "4.0.0-rc.14",
     "@cordisjs/cli": "5.0.0-rc.0",
-    "unified": "11.0.5",
-    "remark-parse": "11.0.0",
+    "@office-kit/pptx": "^0.30.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "astro": "7.4.14",
+    "cordis": "4.0.0-rc.14",
+    "echarts": "^6.1.0",
+    "fast-xml-parser": "^5.12.1",
+    "jszip": "^3.10.2",
+    "pngjs": "^7.0.0",
     "remark-gfm": "^4.0.1",
     "remark-mdx": "3.1.1",
-    "zod": "4.6.7",
-    "yaml": "^2.7.0"
+    "remark-parse": "11.0.0",
+    "satori": "^0.64.3",
+    "unified": "11.0.5",
+    "yaml": "^2.7.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
     "@types/node": "^24.0.0",
-    "vitest": "^4.0.0",
+    "@types/pngjs": "^6.0.5",
+    "oxfmt": "latest",
     "oxlint": "latest",
-    "oxfmt": "latest"
+    "typescript": "^5.8.0",
+    "vitest": "^4.0.0"
   }
 }

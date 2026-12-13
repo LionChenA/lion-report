@@ -8,3 +8,4 @@ export {
   type CliJsonInput,
 } from "./cli-format.ts";
 export { registerReportCommands, type CliIo } from "./commands.ts";
+export { registerSlidesCommands, slidesPlugin, type SlidesPluginConfig } from "./slides-plugin.ts";

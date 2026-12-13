@@ -10,6 +10,7 @@ import {
   formatCliFailureText,
   formatCliJsonEnvelope,
   registerReportCommands,
+  registerSlidesCommands,
 } from "../cordis/index.ts";
 import type { CliIo } from "../cordis/index.ts";
 
@@ -35,6 +36,7 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<E
       const cli = new Cli(ctx, { name: "lion-report" });
       const report = new ReportService(ctx);
       registerReportCommands(cli, report, io);
+      registerSlidesCommands(cli, io);
       const output = await cli.execute(new Input.Argv([...argv]));
       if (typeof output === "string" && output.length > 0) {
         writeStdout(ensureTrailingNewline(output));
