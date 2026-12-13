@@ -19,22 +19,23 @@ High-frequency agent-session information sync outgrew plain Markdown: static HTM
 
 ## Delivery Form (Hard Constraints)
 
-- 100% self-contained single-file `.html`: inline CSS, minimal controlled inline scripts, local images as `data:` URIs or inline `<svg>`, 100% zero-network local font fallback stack. Double-click `file://` offline open with zero external requests.
-- No framework islands: zero `client:*` directives and no dynamic async chunks (single-file mode makes them fatal). Interactions come from native HTML/CSS plus a minimal controlled `<script is:inline>` budget.
+- 100% self-contained single-file `.html`: inline CSS, deduplicated built-in L1 behavior scripts (`data-lr-behavior-script`), local images as `data:` URIs, on-demand KaTeX `data:font/woff2;base64,...` fonts, 100% zero-network local font fallback stack, and mandatory `<meta http-equiv="Content-Security-Policy">` (`default-src 'none'; connect-src 'none'`). Double-click `file://` offline open with zero external requests.
+- No framework islands or arbitrary asset code: zero `client:*` directives, zero dynamic async chunks, and zero build-time `.js`/`.ts` inside shared assets. Interactions come from native HTML/CSS first plus a closed, SHA-256-hashed L1 behavior budget.
 
-## Demo v0 Scope (L1-L4, Astro & Vanilla Only)
+## Core Report `0.1` Scope (L1-L4, Pure-JS Vanilla Architecture)
 
 - L1 Design Tokens: flat semantic `DESIGN.md` palettes with community-neutral names, consumed as CSS custom properties.
-- L2 Document AST: standard `.md` for prose plus controlled `.mdx` with a zero-import AST gate for structured primitives.
-- L3 Behavior primitives: W3C Open UI native elements only (zero-JS): `<details>`, popovers, dialogs.
-- L4 Primitive catalog: renderer-agnostic semantic primitives with typed Props, semantic slots, consumed-token lists, and a closed active-catalog hard gate.
-- Engineering base: Node 24 + pnpm + TypeScript (strict) + Vitest + Biome/Oxlint. Renderer: Astro only; core stays pure Vanilla TypeScript and never imports `cordis`.
+- L2 Document AST: standard `.md` for prose plus controlled `.mdx` with a zero-import Safe MDX AST gate over a single `unified` pipeline.
+- L3 Behavior primitives: W3C Open UI native elements first (`<details>`, `popover`, `<dialog>`, `:has()`) plus 5 pre-bundled, on-demand L1 behaviors (`theme-toggle`, `lang-toggle`, `copy-code`, `tabs`, `sort-table`).
+- L4 Primitive catalog: declarative Light DOM `<lr-*>` components rendered via a locked `liquidjs` sandbox and validated via `ajv` JSON Schema Draft 2020-12 (`schema.json`) under a closed active-catalog hard gate.
+- Core built-in display (Option A, lazy-loaded, configurable off via `features.*`): `@shikijs/core` + pure-JS regex engine + 25 curated precompiled languages, and `katex` (`htmlAndMathml` with on-demand 20-`woff2` base64 inlining, or `"mathml"` / `false`).
+- Engineering base: Node 24 + pnpm workspace + TypeScript (strict) + Vitest + Oxlint/Oxfmt; 100% pure-JS core with zero native binaries (`src/core/` never imports `cordis`; Astro Demo v0 baseline retires in `I-02` M2).
 
-## Roadmap (Explicitly Out of Demo v0)
+## Roadmap (Explicitly Out of Core Report `0.1`)
 
-- L5 Agent Generative UI streaming protocols (`OpenUI` / `json-render` / `A2UI` / `MCP Apps`): only the "catalog as single source of truth auto-generating prompts" pattern is absorbed now.
-- Slide presentation mode: Day-1 seams kept (cross-form `DESIGN.md`, `@container` queries, MDAST `---` frame semantics) so later support needs zero kernel rework.
-- Display enhancement plugins: compile-time Mermaid->SVG, KaTeX, remote webfont toggle, complex image transcoding - all deferred as deterministic increments.
+- L5 Agent Generative UI streaming protocols (`OpenUI` / `json-render` / `A2UI` / `MCP Apps`): deferred to `v1.0+` static-projection evaluation; only the catalog-driven prompt generation pattern is absorbed now.
+- Slide presentation mode (`D-04`): Day-1 seams kept (`DESIGN.md`, `@container`, `unified` MDAST `---` split); prototype stays isolated on branch `feat/slides` and ships in `v0.2` as experimental `@lion-report/plugin-slides`.
+- L2 custom runtime JS (`R-03`, static AST capability gate and `manifest 0.2` `scripts[]`) and heavy optional plugins (ECharts, full 200+ Shiki langs, LightningCSS, Sharp image optimization, PDF export, Mermaid, community framework SSR adapters): deferred to `v0.2+`.
 
 ## Exclusions
 
@@ -42,15 +43,15 @@ High-frequency agent-session information sync outgrew plain Markdown: static HTM
 
 ## Day-0 Open-Source Asset Separation
 
-- Repo naming stays community-neutral (CSS variables and asset protocols carry no personal prefixes) even while the repo path and CLI name start personal.
-- Built-in assets live under `assets/{themes,components,templates}/`, each subdirectory self-contained with a `manifest.json` (`schemaVersion: 1`).
-- Assets import only public contracts or virtual modules and consume CSS variables; relative-path piercing into `src/core/*` is forbidden.
+- Repo naming stays community-neutral (CSS variables, `<lr-*>` tags, and asset protocols carry no personal prefixes).
+- Built-in and shared assets use three declarative kinds under `assets/{themes,components,templates}/`, each atomic directory governed by a fixed-filename allowlist and a `.strict()` `manifest.json` (`schemaVersion: "0.1"`, migrating from Demo v0 `schemaVersion: 1` in `I-02` M2).
+- Shared assets carry zero build-time code and consume only public token/slot contracts; relative-path piercing into `src/core/*` is forbidden.
 
 ## Dependency & Skills Discipline
 
 - No heavy design libraries in repo dependencies: `impeccable` and friends stay out; theme acceptance may optionally run the external 0-token `impeccable detect <sample.html>` command outside the repo dependency tree.
-- Dev-state knowledge sources are lightweight spec skills: the `modern-web-guidance` CLI and the `@google/design.md` CLI; usage-state sessions load only the thin cold-pool skill.
+- Dev-state knowledge sources are lightweight spec references (`GoogleChrome/modern-web-guidance-src` and `@google/design.md` CLI); usage-state guidance ships in-repo under `skills/lion-report/` paired with pure-stdout `lion-report agent-guide` (zero writes to `$HOME/.agents/`).
 
 ## Governance Context
 
-This repo is governed by `git-reactor 0.1.0`; only frontmatter-marked (`reactor: true`) `.md` nodes form the contract graph. Planning artifacts stay gitignored under `.scratch/`; the one-way crystallization seam is defined in `AGENTS.md`. The physical repo is managed by `~/agent-usage` for research logs and skill governance, while engineering source lives here.
+This repo is governed by `git-reactor 0.1.0`; only frontmatter-marked (`reactor: true`) `.md` nodes form the contract graph. Planning artifacts stay gitignored under `.scratch/` (`.scratch/demo-v0/` archived; `.scratch/oss-v0.1/` active); the one-way crystallization seam is defined in `AGENTS.md`, and CI runs `REACTOR_AGENT=1 git-reactor check --cohesion` so external contributors need no local governor binary.

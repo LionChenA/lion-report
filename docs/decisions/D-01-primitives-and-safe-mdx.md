@@ -5,7 +5,7 @@ kind: decision
 phase: stone
 depends_on: [P-01, R-01]
 ack:
-  P-01: 2c97017825c4866a
+  P-01: f4ecc298a501940c
   R-01: 32a6de5baf21b529
 ---
 # D-01 · Pillar 1: Open Primitives, Controlled MDX Gate & Closed Catalog

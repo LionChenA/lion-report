@@ -19,7 +19,7 @@ anchors:
   - path: "src/bin/vanilla.ts"
   - path: "scripts/sync-skill.ts"
 ack:
-  D-03: f9d003a15efcc88e
+  D-03: aeed6a1f126c4c9d
   R-01: 32a6de5baf21b529
   S-01: 753fb6b9c904e40e
   S-02: d4906944594da05c

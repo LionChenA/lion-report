@@ -7,7 +7,7 @@ phase: exploring
 state: done
 depends_on: [D-03]
 ack:
-  D-03: f9d003a15efcc88e
+  D-03: aeed6a1f126c4c9d
 ---
 # I-01 · Deferred `lattice` Anchor Cardinality Rule
 
