@@ -1,37 +1,67 @@
 {
   "name": "lion-report",
   "version": "0.1.0",
-  "type": "module",
-  "engines": {
-    "node": ">=24.0.0"
+  "description": "Static single-file HTML report factory for Markdown and controlled MDX.",
+  "keywords": [
+    "cli",
+    "design-tokens",
+    "html",
+    "markdown",
+    "mdx",
+    "report",
+    "single-file",
+    "static-site"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LionChenA/lion-report.git"
   },
   "bin": {
-    "lion-report": "./src/bin/cli.ts"
+    "lion-report": "./dist/bin/cli.js"
   },
+  "files": [
+    "dist",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./dist/core/index.js",
+  "types": "./dist/core/index.d.ts",
   "scripts": {
+    "build:pkg": "node scripts/build-pkg.ts",
+    "prepack": "pnpm build:pkg",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:ci": "pnpm typecheck && pnpm lint && pnpm fmt:check && pnpm test && pnpm -r --filter \"./packages/*\" --if-present test",
     "lint": "oxlint --deny-warnings src tests scripts",
     "fmt:check": "oxfmt --check src tests scripts",
-    "sync:skill": "node scripts/sync-skill.ts"
+    "sync:skill": "node scripts/sync-skill.ts",
+    "verify:determinism": "node scripts/verify-determinism.ts",
+    "check:reactor": "REACTOR_AGENT=1 git-reactor check --cohesion",
+    "pack:verify": "node scripts/verify-pack.ts"
   },
   "dependencies": {
-    "astro": "7.4.14",
     "@astrojs/mdx": "8.1.6",
-    "cordis": "4.0.0-rc.14",
     "@cordisjs/cli": "5.0.0-rc.0",
-    "unified": "11.0.5",
-    "remark-parse": "11.0.0",
+    "astro": "7.4.14",
+    "cordis": "4.0.0-rc.14",
     "remark-gfm": "^4.0.1",
     "remark-mdx": "3.1.1",
-    "zod": "4.6.7",
-    "yaml": "^2.7.0"
+    "remark-parse": "11.0.0",
+    "unified": "11.0.5",
+    "yaml": "^2.7.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.8.0",
     "@types/node": "^24.0.0",
-    "vitest": "^4.0.0",
-    "oxlint": "latest",
-    "oxfmt": "latest"
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0",
+    "typescript": "^5.8.0",
+    "vitest": "^4.0.0"
+  },
+  "engines": {
+    "node": ">=24.0.0"
   }
 }
