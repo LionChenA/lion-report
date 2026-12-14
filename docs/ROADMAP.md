@@ -37,7 +37,7 @@ Demo v0 是按“单人自用”设计的，面向公开发布和后续社区资
 
 | 核心层 | 职责 | 内部实现（纯 JS） | 对外格式契约 |
 |---|---|---|---|
-| **1. 文档解析与门禁** | `.md`/`.mdx` 解析、GFM、Frontmatter、零执行 AST 门禁、带行列号报错；**Report 与未来 HTML Slides 全仓统一此管线** | `unified` + `remark-parse` + `remark-gfm` + `remark-frontmatter` + `remark-mdx` + `remark-rehype` + `vfile` | CommonMark / GFM / 受控 MDX / MDAST（`---` 分页） |
+| **1. 文档解析与门禁** | `.md`/`.mdx` 解析、GFM、Frontmatter、数学公式节点、零执行 AST 门禁、带行列号报错；**Report 与未来 HTML Slides 全仓统一此管线** | `unified` + `remark-parse` + `remark-gfm` + `remark-frontmatter` + `remark-math` + `remark-mdx` + `remark-rehype` + `vfile` | CommonMark / GFM / 受控 MDX / MDAST（`---` 分页） |
 | **2. 组件与模板展开** | 声明式渲染与纯函数过滤器“安全 API” | `liquidjs`（4 点锁死：`strictVariables`、`strictFilters`、`ownPropertyOnly`、`outputEscape: "escape"`，禁用 `raw` 与 `include`/`render`/`layout` 文件标签，核心专用 `{% slot %}` / `{% region %}`） | Liquid 受限静态子集 |
 | **3. 令牌与配置** | 解析 `DESIGN.md`、`config.json`、`manifest.json`、`lock.json` | `yaml` | YAML 1.2 / `DESIGN.md` |
 | **4. 契约校验** | 内置与社区组件 Props 统一校验、`catalog` 导出 | `zod`（配置与内置派生）+ `ajv`（组件运行时统一校验 `schema.json`） | JSON Schema Draft 2020-12 |
@@ -65,7 +65,7 @@ Demo v0 是按“单人自用”设计的，面向公开发布和后续社区资
   - 遵循原生 HTML/CSS 优先闸口（`<details>`、`popover`、`<dialog>`、`:has()`、`overflow-x: auto`），在仓库开发与用户 `dev` 模式共同绑定 [`GoogleChrome/modern-web-guidance-src`](https://github.com/GoogleChrome/modern-web-guidance-src)。
   - Demo `0.1` 精确内置 5 个按需去重内联的 L1 行为：`theme-toggle`、`lang-toggle`、`copy-code`、`tabs`、`sort-table`（`esbuild` 仅作 `devDependency` 在发版期预打包）。
   - 强制在每份单文件 `<head>` 顶部注入 `<meta http-equiv="Content-Security-Policy">`：`default-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src <'none' | 'sha256-...'>; base-uri 'none'; form-action 'none'; object-src 'none';`。
-  - **入口链接 vs 嵌入资源分离**：可点击导航 `<a href>` 显式放行 `https:`、`http:`、`mailto:`、`file:`、相对路径、`#anchors` 及本地桌面协议（`vscode:`、`obsidian:` 等），严禁 `javascript:`、`vbscript:`、`data:`；一切嵌入资源（`<img>`、`<script>`、`<link>`、CSS `url()`、`<iframe>`）严守 `data:`-only（仅 `data:image/...` 与按需 KaTeX `data:font/woff2;base64,...`）。
+  - **入口链接 vs 嵌入资源分离**：可点击导航 `<a href>` 显式放行 `https:`、`http:`、`mailto:`、`file:`、相对路径、`#anchors` 及本地桌面协议（`vscode:`、`obsidian:` 等），严禁 `javascript:`、`vbscript:`、`data:`；一切嵌入资源（`<img>`、`<script>`、`<link>`、`<iframe>`）严守 `data:`-only，CSS 与内联 `<svg>` 样式/呈现属性中的 `url()` 仅放行 `data:image/...`、按需 KaTeX `data:font/woff2;base64,...` 及同文档片段引用 `url(#...)`。
 - **封闭配置、本地客制化与全交互面多语言**：
   - `.lion-report/config.json` 存在即隐含 `"root": true`（仅显式 `"root": false` 放行向上查找），无项目配置的单文件构建亦不读全局构建键；`~/.config/lion-report/config.json` 仅存非构建偏好（`dev.open`、`dev.port`、`uiLang`）与 `init` 种子。
   - 配置收敛为 3 层，资产解析器收敛为 4 层；`engines` 不匹配退出码 `2`（仅 `--ignore-engines` 降级警告）。

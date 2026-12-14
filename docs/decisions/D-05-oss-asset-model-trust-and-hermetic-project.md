@@ -5,7 +5,7 @@ kind: decision
 phase: stone
 depends_on: [P-01, D-02, D-03, R-02]
 ack:
-  D-02: 6b3e18d7cc3f659f
+  D-02: 5a2d23bfc9e7152c
   D-03: aeed6a1f126c4c9d
   P-01: f4ecc298a501940c
   R-02: 5871bc95b5778565
@@ -31,7 +31,7 @@ Demo v0 was designed for a single owner. Opening the project means strangers ins
 - Demo `0.1` ships exact 5 on-demand deduplicated L1 behaviors (`theme-toggle`, `lang-toggle`, `copy-code`, `tabs`, `sort-table`); native HTML/CSS (`<details>`, `popover`, `<dialog>`, `:has()`, `overflow-x: auto`) always takes priority, backed by `https://github.com/GoogleChrome/modern-web-guidance-src` in both repository development and user `dev` mode.
 - In Demo `0.1`, `manifest.json` omits any `scripts` field; templates and components declare `data-lr-behavior="<name>"` (string `data-lr-*` options only) and list `<name>` in `behaviors[]`, while core inlines one deduplicated IIFE `<script data-lr-behavior-script="<name>">` per active behavior (zero `<script>` tags when unused) and rejects undeclared or unknown behaviors whole.
 - Every built HTML unconditionally injects `<meta http-equiv="Content-Security-Policy">` (`default-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src <'none' | 'sha256-...'>; base-uri 'none'; form-action 'none'; object-src 'none';`); clickable `<a href>` navigation links permit `https:`, `http:`, `mailto:`, `file:`, relative paths, `#anchors`, and local desktop app protocols (such as `vscode:` and `obsidian:`) while forbidding `javascript:`, `vbscript:`, and `data:`, whereas embedded resources remain strictly `data:`-only.
-- Single-File Guard runs over `parse5` + `postcss` + `postcss-value-parser`, enforcing closed L1 script allowlist with exact CSP SHA-256 match, zero `on*` handlers, zero CSS `@import`, CSS `url(...)` restricted to `data:image/...` and on-demand KaTeX `data:font/woff2;base64,...`, and mandatory CSP presence (`single-file-guard-failed`, exit `1`).
+- Single-File Guard runs over `parse5` + `postcss` + `postcss-value-parser` across HTML and inline `<svg>` subtrees (including `<svg>` `<style>` blocks and URL-bearing presentation attributes), enforcing closed L1 script allowlist with exact CSP SHA-256 match, zero `on*` handlers, zero `<foreignObject>`, zero CSS `@import`, `url(...)` restricted to `data:image/...`, on-demand KaTeX `data:font/woff2;base64,...`, and same-document `#fragment` references (`url(#...)` matching `/^#[A-Za-z_][A-Za-z0-9_.:-]*$/`), and mandatory CSP presence (`single-file-guard-failed`, exit `1`).
 - Custom runtime scripts (L2: script declaration schema, static AST capability filtering, and browser CSP verification) are deferred to a dedicated research track for `0.2+`; when enabled later, undeclared capabilities shall reject the whole asset rather than strip or downgrade it.
 
 ## Verdict 3 · Vanilla Core Without Astro; Unified Pipeline & Web Standards Output

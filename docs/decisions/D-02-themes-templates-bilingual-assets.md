@@ -33,7 +33,7 @@ Build-affecting policy stays configurable through a `.strict()` `ReportConfig` m
 
 ## Verdict 3 · BCP-47 i18n, `--alt` Bilingual Merge & Offline Media Sandbox
 
-All language fields use canonical BCP-47 tags (`Intl.getCanonicalLocales()`, default `"en"`), backed by flat `locales/<bcp47>.json` dictionaries (`en` + `zh` in `0.1`) that drive report chrome strictly from document `lang` while CLI/Workbench UI follows non-output `uiLang`. Dual-file `build a.mdx --alt b.mdx` requires two distinct canonical tags and merges `[data-lang-pane]` subtrees with language-prefixed heading IDs and the `lang-toggle` L1 behavior. Local relative-path media (`.png`, `.jpg`/`.jpeg`, `.webp`, `.gif`, `.svg`) are statically scanned for unsafe SVG constructs and inlined as `data:` URIs, while optional Cordis `codeBlock` chart plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) emit Guard-verified static SVG.
+All language fields use canonical BCP-47 tags (`Intl.getCanonicalLocales()`, default `"en"`), backed by flat `locales/<bcp47>.json` dictionaries (`en` + `zh` in `0.1`) that drive report chrome strictly from document `lang` while CLI/Workbench UI follows non-output `uiLang`. Dual-file `build a.mdx --alt b.mdx` requires two distinct canonical tags and merges `[data-lang-pane]` subtrees with language-prefixed heading IDs and the `lang-toggle` L1 behavior. Local relative-path media (`.png`, `.jpg`/`.jpeg`, `.webp`, `.gif`, `.svg`) are statically scanned for unsafe SVG constructs and inlined as `data:` URIs, while optional Cordis `codeBlock` chart plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) emit Guard-sanitized, ID-namespaced (`lr-svg-<index>-*`) static inline `<svg>` binding `DESIGN.md` CSS custom properties.
 
 ## Verdict 4 · Three-Kind `manifest 0.1` Assets, 4-Tier `AssetResolver` & `lock.json`
 
@@ -43,7 +43,7 @@ Built-in (`assets/`) and vendored (`.lion-report/`) assets follow three declarat
 
 - **Interleaved single-file `:::lang{zh}` bilingual syntax**: rejected because it clutters prose diffs and introduces non-standard L2 syntax.
 - **Runtime `npx @google/design.md` invocation**: rejected for breaking offline determinism and adding network/process overhead to every build.
-- **Inline `<svg>` DOM injection**: rejected because embedded `<svg>` elements risk script execution and cross-diagram ID collisions; `<img src="data:image/svg+xml;base64,...">` enforces browser sandboxing uniformly.
+- **Raw author-supplied inline `<svg>` DOM injection**: rejected for untrusted local media because unnamespaced `.svg` files risk script execution and cross-diagram ID collisions (`<img src="data:image/svg+xml;base64,...">` sandboxes local `.svg` media uniformly, whereas explicit Cordis `codeBlock` chart plugins emit Guard-sanitized, ID-prefixed inline `<svg>` so `DESIGN.md` light/dark CSS variables react live).
 - **Astro `assetsInlineLimit` / `passthroughImageService()`**: rejected as empirically insufficient under Astro 7 (`R-01`).
 - **Per-key global config fallback**: rejected because unset project keys would leak `~/.config` machine state into build output.
 - **Mermaid, remote webfonts, complex image transcoding in core**: deferred to optional capability plugins (`v0.2+`) per `P-01` and `D-05`.

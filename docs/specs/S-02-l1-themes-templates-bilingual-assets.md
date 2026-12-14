@@ -19,7 +19,7 @@ anchors:
   - path: "assets/templates/brief/Template.astro"
   - path: "assets/templates/research/Template.astro"
 ack:
-  D-02: 6b3e18d7cc3f659f
+  D-02: 5a2d23bfc9e7152c
   R-01: 32a6de5baf21b529
   "src/core/assets/index.ts": f10d529c1197b615
   "src/core/config/index.ts": 8a65280285a2a207

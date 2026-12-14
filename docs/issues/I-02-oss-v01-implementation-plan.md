@@ -8,7 +8,7 @@ state: open
 depends_on: [D-04, D-05]
 ack:
   D-04: b5614cb5fc37e753
-  D-05: ac267d908588a7c2
+  D-05: fc46bc1b4ad6ac1c
 ---
 # I-02 · OSS Demo `0.1` Migration & Post-Demo Implementation Plan
 
@@ -29,12 +29,12 @@ ack:
 
 ### M1 · Clean Workspace Foundation, Open-Source Docs & Cross-Platform CI
 
-- [ ] Adopt a clean pnpm workspace (`pnpm-workspace.yaml` with root Report package + `packages/*` reserved for M3 optional chart plugins, zero Slides heavy dependencies on the `v0.1` branch while `feat/slides` holds the `v0.2` Slides prototype).
-- [ ] Add root `README.md`, `LICENSE`, `CONTRIBUTING.md`, exact Cordis version pinning, `fixtures/` verification corpus, and cross-platform GitHub Actions CI (`ubuntu`, `macos`, `windows`: tests, double-build byte-determinism SHA-256 check, Guard E2E, calibrated CI perf budgets, and CI `git-reactor check --cohesion`).
+- [x] Adopt a clean pnpm workspace (`pnpm-workspace.yaml` with root Report package + `packages/*` reserved for M3 optional chart plugins, zero Slides heavy dependencies on the `v0.1` branch while `feat/slides` holds the `v0.2` Slides prototype).
+- [x] Add root `README.md`, `LICENSE`, `CONTRIBUTING.md`, exact Cordis/linter version pinning, compiled `dist/` ESM CLI build + tarball `node_modules` smoke check, `fixtures/` verification corpus, and cross-platform GitHub Actions CI (`ubuntu`, `macos`, `windows`: tests, double-build byte-determinism SHA-256 check, Guard E2E, and CI `git-reactor check --cohesion`).
 
 ### M2 · Pure-JS Vanilla Core Rewrite, Isomorphic Assets & Hermetic Config
 
-- [ ] Remove Astro from core and implement the 6-layer pure-JS pipeline (`unified`, locked `liquidjs`, `ajv` Draft 2020-12, PostCSS security/scoping, `parse5` Guard, mandatory `<meta>` CSP) plus lazy Option A Shiki (25 precompiled langs) and KaTeX (on-demand 20 `woff2`), 5 pre-bundled L1 behaviors, and Node 24 native Dev Server with Shadow DOM workbench.
+- [ ] Remove Astro from core and implement the 6-layer pure-JS pipeline (`unified` + `remark-math`, locked `liquidjs`, `ajv` Draft 2020-12, PostCSS security/scoping, `parse5` Guard incl. inline `<svg>` & `url(#...)` scan, mandatory `<meta>` CSP) plus lazy Option A Shiki (25 precompiled langs) and KaTeX (on-demand 20 `woff2`), 5 pre-bundled L1 behaviors, Node 24 native Dev Server with Shadow DOM workbench, and calibrated CI perf/footprint budget gates (`<= 25 MB`, `<= 250/400/600 ms`).
 - [ ] Rewrite all 7 built-in components and 2 built-in templates to 100% isomorphic `manifest 0.1` assets (`starter.mdx`, `requires.components`, Light DOM `<lr-*>`), implement implicit `root: true` 3-tier config / 4-tier `AssetResolver` / `engines` exit `2` / BCP-47 / `locales/{en,zh}.json`, expose Cordis 5 standard-format plugin slots, and re-anchor `S-01..S-03` at `lattice`.
 
 ### M3 · Distribution, Dual Visualization Plugins & Demo `0.1` Release
