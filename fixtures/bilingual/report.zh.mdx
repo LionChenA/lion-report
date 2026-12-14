@@ -1,0 +1,59 @@
+---
+title: "双语报告验证语料"
+subtitle: "覆盖全部 7 个 L4 原语的中文基线"
+lang: zh
+summary: "用于测试双语 --alt 合并与明暗主题切换的标准中文夹具。"
+---
+
+## 系统概览
+
+<Callout tone="verdict" title="全部门禁通过">
+所有内建 L4 原语均静态输出，零运行时框架水合开销。
+</Callout>
+
+<KpiGrid
+  columns={3}
+  items={[
+    { label: "Check 耗时", value: "120ms", delta: "-45%", tone: "success", note: "纯 JS 管线" },
+    { label: "外部网络请求", value: "0", tone: "neutral", note: "离线 CSP" },
+    { label: "未决空洞", value: "0", tone: "success", note: "Stone 阶段" }
+  ]}
+/>
+
+## 架构方案对比
+
+<Compare caption="编译引擎对比" highlight={2}>
+
+| 引擎 | 原生二进制 | 离线安全保证 |
+| --- | --- | --- |
+| 旧版打包链 | 多项 | 仅静态扫描 |
+| 纯 JS 管线 | 0 | 强制 `<meta>` CSP |
+
+</Compare>
+
+## 交付里程碑
+
+<Timeline
+  items={[
+    { date: "2026-12-10", title: "M0 实测探针", status: "done", detail: "7 项隔离实测全过" },
+    { date: "2026-12-14", title: "M1 工程底座", status: "active", detail: "标准语料与三平台 CI" },
+    { date: "2026-12-20", title: "M2 纯 JS 内核", status: "pending", detail: "替换 Astro 渲染层" }
+  ]}
+/>
+
+<Decision title="强制注入 Meta CSP" status="approved" date="2026-12-13" owner="core">
+在每份编译产物中无条件注入 `default-src 'none'; connect-src 'none'` 策略。
+</Decision>
+
+## 架构图与状态
+
+<Figure src="./chart.svg" alt="三阶段编译管线示意图" caption="输入 -> 门禁校验 -> 单文件 HTML" width="wide" />
+
+当前状态：<Badge tone="success">已验证</Badge>
+
+<details>
+<summary>查看打印快捷键</summary>
+
+按下 <kbd>Cmd</kbd>+<kbd>P</kbd> 可预览打印模式排版。
+
+</details>

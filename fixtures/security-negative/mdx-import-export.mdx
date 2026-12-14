@@ -1,0 +1,12 @@
+---
+title: "Negative Security Fixture: MDX ESM"
+lang: en
+---
+
+import { execSync } from "node:child_process";
+
+export const leaked = execSync("whoami").toString();
+
+## Should Fail
+
+Disallowed ESM import/export must be rejected by the Safe MDX AST gate.

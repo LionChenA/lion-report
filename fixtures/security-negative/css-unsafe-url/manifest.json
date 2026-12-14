@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.1",
+  "id": "@security-fixture/css-unsafe-url",
+  "kind": "theme",
+  "version": "0.1.0",
+  "description": "Negative fixture using CSS @import and remote url()",
+  "license": "MIT",
+  "author": "security-fixture",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  }
+}

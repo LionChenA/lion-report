@@ -1,0 +1,52 @@
+---
+title: "Display Shiki & KaTeX Fixture"
+subtitle: "Curated 25-language highlighting, unlisted language fallback, and math"
+lang: en
+summary: "Verifies lazy Shiki highlighting, fallback handling, and KaTeX rendering within the 600ms budget."
+---
+
+## Supported Curated Languages
+
+```typescript
+export interface ReportBudget {
+  readonly checkMs: number;
+  readonly buildMs: number;
+}
+
+export const DEFAULT_BUDGET: ReportBudget = {
+  checkMs: 250,
+  buildMs: 600,
+};
+```
+
+```json
+{
+  "schemaVersion": "0.1",
+  "features": {
+    "shiki": true,
+    "katex": "htmlAndMathml"
+  }
+}
+```
+
+```bash
+npx lion-report build fixtures/display-shiki-katex.mdx -o report.html
+```
+
+## Unlisted Language Graceful Fallback
+
+```zig
+const std = @import("std");
+
+pub fn main() void {
+    std.debug.print("fallback plain pre/code\n", .{});
+}
+```
+
+## LaTeX Math Formulas
+
+Inline conservation relation $E = mc^2$ and standard normal density:
+
+$$
+f(x) = \frac{1}{\sigma\sqrt{2\pi}} \exp\left(-\frac{(x - \mu)^2}{2\sigma^2}\right)
+$$

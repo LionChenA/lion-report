@@ -1,0 +1,59 @@
+---
+title: "Bilingual Report Fixture"
+subtitle: "All seven L4 primitives in English"
+lang: en
+summary: "Reference bilingual English fixture exercising all built-in primitives."
+---
+
+## System Overview
+
+<Callout tone="verdict" title="All Gates Green">
+Every built-in L4 primitive renders statically with zero runtime hydration.
+</Callout>
+
+<KpiGrid
+  columns={3}
+  items={[
+    { label: "Check P95", value: "120ms", delta: "-45%", tone: "success", note: "Pure JS" },
+    { label: "External Requests", value: "0", tone: "neutral", note: "Offline CSP" },
+    { label: "Open Holes", value: "0", tone: "success", note: "Stone phase" }
+  ]}
+/>
+
+## Architecture Comparison
+
+<Compare caption="Pipeline Comparison" highlight={2}>
+
+| Engine | Native Binaries | Offline Safety |
+| --- | --- | --- |
+| Legacy Bundler | Multiple | Partial |
+| Pure JS Pipeline | 0 | Mandatory CSP |
+
+</Compare>
+
+## Delivery Milestones
+
+<Timeline
+  items={[
+    { date: "2026-12-10", title: "M0 Probe", status: "done", detail: "7 empirical checks passed" },
+    { date: "2026-12-14", title: "M1 Workspace", status: "active", detail: "Fixtures and CI matrix" },
+    { date: "2026-12-20", title: "M2 Vanilla Core", status: "pending", detail: "Pure-JS renderer" }
+  ]}
+/>
+
+<Decision title="Mandatory Meta CSP" status="approved" date="2026-12-13" owner="core">
+Inject `default-src 'none'; connect-src 'none'` into every compiled HTML report.
+</Decision>
+
+## Diagram & Status
+
+<Figure src="./chart.svg" alt="Three-stage pipeline diagram" caption="Input -> Gate -> Single-File HTML" width="wide" />
+
+Release status: <Badge tone="success">verified</Badge>
+
+<details>
+<summary>Inspect keyboard shortcut</summary>
+
+Press <kbd>Cmd</kbd>+<kbd>P</kbd> to test print layout.
+
+</details>
