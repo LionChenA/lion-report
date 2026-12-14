@@ -10,7 +10,7 @@
     "lionReport": ">=0.1.0",
     "tokenContract": "0.1"
   },
-  "tagName": "lr-forbidden-liquid",
+  "tagName": "ForbiddenLiquid",
   "componentKind": "block",
   "slots": "none",
   "tokens": ["colors.card"]
