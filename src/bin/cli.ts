@@ -1,20 +1,38 @@
 #!/usr/bin/env node
 import { existsSync, realpathSync } from "node:fs";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Context } from "cordis";
 import { Cli, CliSyntaxError, Input } from "@cordisjs/cli";
-import { LionReportError } from "../core/index.ts";
-import type { Diagnostic, ExitCode } from "../core/index.ts";
+import { Context } from "cordis";
 import {
+  CordisPluginHost,
   ReportService,
+  cliCommandsPlugin,
   formatCliFailureText,
   formatCliJsonEnvelope,
-  registerReportCommands,
 } from "../cordis/index.ts";
 import type { CliIo } from "../cordis/index.ts";
+import { resolveUiLang } from "../core/i18n/index.ts";
+import { LionReportError } from "../core/index.ts";
+import type { Diagnostic, ExitCode } from "../core/index.ts";
 
 function inferCommandName(argv: readonly string[]): string {
   return argv.find((token) => !token.startsWith("-")) ?? "cli";
+}
+
+function extractRawUiLangArg(argv: readonly string[]): string | undefined {
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === "--") break;
+    if (token === "--ui-lang") {
+      const next = argv[i + 1];
+      return next !== undefined && !next.startsWith("-") ? next : undefined;
+    }
+    if (token !== undefined && token.startsWith("--ui-lang=")) {
+      return token.slice("--ui-lang=".length);
+    }
+  }
+  return undefined;
 }
 
 function ensureTrailingNewline(text: string): string {
@@ -28,13 +46,25 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<E
   const jsonMode = argv.includes("--json");
   const verbose = argv.includes("-v") || argv.includes("--verbose");
   const fallbackCommand = inferCommandName(argv);
+  const cwd = resolve(io.cwd ?? process.cwd());
+  let uiLang = "en";
 
   try {
+    uiLang = resolveUiLang({
+      cliUiLang: extractRawUiLangArg(argv),
+      envUiLang: process.env["LION_REPORT_LANG"],
+    });
+
     const ctx = new Context();
     try {
       const cli = new Cli(ctx, { name: "lion-report" });
       const report = new ReportService(ctx);
-      registerReportCommands(cli, report, io);
+      const host = new CordisPluginHost({
+        projectRoot: cwd,
+        ctx,
+        report,
+      });
+      await ctx.use(cliCommandsPlugin, { cli, host, io });
       const output = await cli.execute(new Input.Argv([...argv]));
       if (typeof output === "string" && output.length > 0) {
         writeStdout(ensureTrailingNewline(output));
@@ -87,7 +117,9 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<E
       );
     } else {
       writeStderr(
-        ensureTrailingNewline(formatCliFailureText({ code, message, diagnostics, hint, verbose })),
+        ensureTrailingNewline(
+          formatCliFailureText({ code, message, diagnostics, hint, verbose, uiLang }),
+        ),
       );
     }
     return exitCode;

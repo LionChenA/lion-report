@@ -1,9 +1,18 @@
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { loadReportConfigWithMeta } from "../core/config/index.ts";
 import { canonicalizeBcp47 } from "../core/i18n/index.ts";
-import { LionReportError, buildReport, checkReport, startDevServer } from "../core/index.ts";
-import type { ReportLang } from "../core/index.ts";
+import {
+  LionReportError,
+  buildReport,
+  checkReport,
+  createDefaultPipelineHooksForConfig,
+  startDevServer,
+} from "../core/index.ts";
+import type { ReportConfig, ReportLang } from "../core/index.ts";
+import type { PipelineHooks } from "../core/plugins/types.ts";
 import { formatCliJsonEnvelope, formatCliSuccessText } from "./cli-format.ts";
+import type { CordisPluginHost } from "./plugin-host.ts";
 import type { ReportService } from "./service.ts";
 
 export interface CliIo {
@@ -17,13 +26,15 @@ export interface SharedReportFlags {
   readonly alt?: string | undefined;
   readonly theme?: string | undefined;
   readonly template?: string | undefined;
+  readonly lang?: string | undefined;
+  readonly uiLang?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
   readonly config?: string | undefined;
   readonly json?: boolean | undefined;
 }
 
 export interface BuildFlags extends SharedReportFlags {
   readonly output?: string | undefined;
-  readonly lang?: string | undefined;
   readonly toc?: boolean | undefined;
   readonly noToc?: boolean | undefined;
   readonly keepFailed?: string | undefined;
@@ -34,6 +45,10 @@ export interface DevFlags {
   readonly port?: string | undefined;
   readonly theme?: string | undefined;
   readonly template?: string | undefined;
+  readonly lang?: string | undefined;
+  readonly uiLang?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly config?: string | undefined;
   readonly open?: boolean | undefined;
   readonly noPlayground?: boolean | undefined;
 }
@@ -86,13 +101,59 @@ async function waitForShutdown(signal?: AbortSignal): Promise<void> {
   });
 }
 
+export function resolveEffectiveHooks(
+  config: ReportConfig,
+  report: ReportService,
+  host?: CordisPluginHost,
+): PipelineHooks {
+  if (host !== undefined) {
+    return host.getHooks();
+  }
+  const defaults = createDefaultPipelineHooksForConfig(config);
+  const serviceHooks = report.toPipelineHooks();
+  return {
+    syntaxExtensions: [
+      ...(defaults.syntaxExtensions ?? []),
+      ...(serviceHooks.syntaxExtensions ?? []),
+    ],
+    codeBlockRenderers: [
+      ...(defaults.codeBlockRenderers ?? []),
+      ...(serviceHooks.codeBlockRenderers ?? []),
+    ],
+    mathRenderers: [...(defaults.mathRenderers ?? []), ...(serviceHooks.mathRenderers ?? [])],
+    assetPacks: (serviceHooks.assetPacks ?? []).length > 0 ? serviceHooks.assetPacks : undefined,
+    staticComponents: serviceHooks.staticComponents,
+    styleOptimizers: serviceHooks.styleOptimizers,
+    mediaOptimizers: serviceHooks.mediaOptimizers,
+    devServerEnhancer: serviceHooks.devServerEnhancer,
+  };
+}
+
+export async function syncHostForProject(input: {
+  readonly projectRoot: string;
+  readonly configPath?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly host?: CordisPluginHost | undefined;
+}): Promise<ReportConfig> {
+  const { config } = await loadReportConfigWithMeta({
+    explicitConfigPath: input.configPath,
+    projectRoot: input.projectRoot,
+    ignoreEngines: input.ignoreEngines,
+  });
+  if (input.host !== undefined) {
+    await input.host.syncWithConfig(config);
+  }
+  return config;
+}
+
 export async function runBuildCommand(input: {
   readonly entry: string;
   readonly options: BuildFlags;
   readonly cwd: string;
   readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
 }): Promise<string> {
-  const { entry, options, cwd, report } = input;
+  const { entry, options, cwd, report, host } = input;
   const startedAt = Date.now();
   if (options.toc === true && options.noToc === true) {
     throw new LionReportError({
@@ -101,17 +162,29 @@ export async function runBuildCommand(input: {
       message: "Cannot specify both --toc and --no-toc.",
     });
   }
+  const entryPath = resolve(cwd, entry);
+  const configPath = resolveMaybe(cwd, options.config);
+  const ignoreEngines = options.ignoreEngines === true;
+  const config = await syncHostForProject({
+    projectRoot: cwd || dirname(entryPath),
+    configPath,
+    ignoreEngines,
+    host,
+  });
+
   const result = await buildReport({
-    entryPath: resolve(cwd, entry),
+    entryPath,
     altPath: resolveMaybe(cwd, options.alt),
     outputPath: options.output === "-" ? "-" : resolveMaybe(cwd, options.output),
     theme: options.theme,
     template: options.template,
     lang: parseLangOption(options.lang),
     toc: options.toc === true ? true : options.noToc === true ? false : undefined,
-    configPath: resolveMaybe(cwd, options.config),
+    configPath,
     keepFailedPath: resolveMaybe(cwd, options.keepFailed),
     projectRoot: cwd,
+    ignoreEngines,
+    hooks: resolveEffectiveHooks(config, report, host),
     pluginAssets: report.getPluginAssets(),
     pluginPrimitives: report.getPluginPrimitives(),
   });
@@ -141,17 +214,30 @@ export async function runCheckCommand(input: {
   readonly options: SharedReportFlags;
   readonly cwd: string;
   readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
 }): Promise<string> {
-  const { entry, options, cwd, report } = input;
+  const { entry, options, cwd, report, host } = input;
   const startedAt = Date.now();
   const entryPath = resolve(cwd, entry);
+  const configPath = resolveMaybe(cwd, options.config);
+  const ignoreEngines = options.ignoreEngines === true;
+  const config = await syncHostForProject({
+    projectRoot: cwd || dirname(entryPath),
+    configPath,
+    ignoreEngines,
+    host,
+  });
+
   const result = await checkReport({
     entryPath,
     altPath: resolveMaybe(cwd, options.alt),
     theme: options.theme,
     template: options.template,
-    configPath: resolveMaybe(cwd, options.config),
+    lang: parseLangOption(options.lang),
+    configPath,
     projectRoot: cwd,
+    ignoreEngines,
+    hooks: resolveEffectiveHooks(config, report, host),
     pluginAssets: report.getPluginAssets(),
     pluginPrimitives: report.getPluginPrimitives(),
   });
@@ -182,8 +268,9 @@ export async function runDevCommand(input: {
   readonly cwd: string;
   readonly report: ReportService;
   readonly io: CliIo;
+  readonly host?: CordisPluginHost | undefined;
 }): Promise<void> {
-  const { entry, options, cwd, report, io } = input;
+  const { entry, options, cwd, report, io, host } = input;
   const writeStdout = io.stdout ?? ((chunk: string) => process.stdout.write(chunk));
   const handle = await startDevServer({
     entryPath: resolveMaybe(cwd, entry),
@@ -191,10 +278,16 @@ export async function runDevCommand(input: {
     port: parsePort(options.port),
     theme: options.theme,
     template: options.template,
+    lang: parseLangOption(options.lang),
+    uiLang: options.uiLang,
+    ignoreEngines: options.ignoreEngines === true,
+    configPath: resolveMaybe(cwd, options.config),
     noPlayground: options.noPlayground === true,
     projectRoot: cwd,
-    pluginAssets: report.getPluginAssets(),
-    pluginPrimitives: report.getPluginPrimitives(),
+    pluginHost: host,
+    hooks: host === undefined ? report.toPipelineHooks() : undefined,
+    pluginAssets: host === undefined ? report.getPluginAssets() : undefined,
+    pluginPrimitives: host === undefined ? report.getPluginPrimitives() : undefined,
   });
   try {
     const info = handle.toolbarEnabled ? `${handle.url} (Dev Workbench)` : handle.url;
