@@ -86,6 +86,12 @@ function verifyPack(): void {
       throw new Error(`Packed CLI entry missing at ${installedCli}`);
     }
 
+    for (const localeFile of ["locales/en.json", "locales/zh.json"]) {
+      if (!shippedFiles.includes(localeFile)) {
+        throw new Error(`Tarball missing required locale dictionary: ${localeFile}`);
+      }
+    }
+
     const catalogOut = execFileSync(process.execPath, [installedCli, "catalog", "--prompt"], {
       cwd: REPO_ROOT,
       encoding: "utf8",
