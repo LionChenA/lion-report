@@ -1,13 +1,20 @@
-import postcss from "postcss";
-import type { AtRule, Container, Root, Rule } from "postcss";
-import selectorParser from "postcss-selector-parser";
-import valueParser from "postcss-value-parser";
+import { Features, transform, transformStyleAttribute } from "lightningcss";
+import type {
+  CustomAtRules,
+  Function as CssFunction,
+  Selector,
+  SelectorComponent,
+  TokenOrValue,
+  Visitor,
+} from "lightningcss";
 import { LionReportError } from "../errors.ts";
 import type { StyleOptimizer } from "../plugins/types.ts";
 import type { PrimitiveKind } from "../types.ts";
 
-/** Same-document `#fragment` pattern shared between PostCSS scan and `parse5` Single-File Guard. */
+/** Same-document `#fragment` pattern shared between Lightning CSS scan and `parse5` Single-File Guard. */
 export const SAME_DOCUMENT_FRAGMENT_RE = /^#[A-Za-z_][A-Za-z0-9_.:-]*$/;
+
+const BANNED_COMPONENT_GLOBAL_TAGS = new Set(["html", "body"]);
 
 export function isAllowedCssUrlValue(rawUrl: string): boolean {
   const trimmed = rawUrl.trim();
@@ -26,25 +33,129 @@ export function isAllowedCssUrlValue(rawUrl: string): boolean {
   return false;
 }
 
+function extractUrlArgumentFromTokenList(args: readonly TokenOrValue[]): string {
+  const parts: string[] = [];
+  for (const item of args) {
+    if (item.type === "token") {
+      const tok = item.value;
+      if (tok.type === "white-space" || tok.type === "comment") {
+        continue;
+      }
+      if (
+        tok.type === "string" ||
+        tok.type === "ident" ||
+        tok.type === "unquoted-url" ||
+        tok.type === "bad-url" ||
+        tok.type === "delim"
+      ) {
+        parts.push(tok.value);
+      } else if (tok.type === "hash" || tok.type === "id-hash") {
+        parts.push(`#${tok.value}`);
+      }
+    } else if (item.type === "url") {
+      parts.push(item.value.url);
+    }
+  }
+  return parts.join("").trim();
+}
+
+function createUrlCollectorVisitor(disallowed: string[]): Visitor<CustomAtRules> {
+  const recordUrl = (rawUrl: string): void => {
+    const trimmed = rawUrl.trim();
+    if (!isAllowedCssUrlValue(trimmed)) {
+      disallowed.push(trimmed.length > 0 ? trimmed : "<empty>");
+    }
+  };
+
+  return {
+    Url(url) {
+      recordUrl(url.url);
+    },
+    Function: {
+      url(fn: CssFunction) {
+        recordUrl(extractUrlArgumentFromTokenList(fn.arguments));
+      },
+    },
+    Token(token) {
+      if (token.type === "bad-url") {
+        disallowed.push(token.value.trim() || "<bad-url>");
+      }
+    },
+  };
+}
+
 /**
- * Extracts and validates every `url(...)` function inside a CSS declaration value or SVG presentation
- * attribute value. Returns the list of offending URLs (empty array when clean).
+ * Extracts and validates every `url(...)` function inside a CSS declaration value, inline `style="..."`
+ * attribute, or SVG presentation attribute value using Rust `lightningcss`.
  */
 export function findDisallowedCssUrlsInValue(cssValue: string): readonly string[] {
+  const trimmed = cssValue.trim();
+  if (trimmed.length === 0) {
+    return [];
+  }
   const disallowed: string[] = [];
-  const parsed = valueParser(cssValue);
-  parsed.walk((node) => {
-    if (node.type === "function" && node.value.toLowerCase() === "url") {
-      const inner = node.nodes
-        .map((child) => child.value)
-        .join("")
-        .trim();
-      if (!isAllowedCssUrlValue(inner)) {
-        disallowed.push(inner.length > 0 ? inner : "<empty>");
+  try {
+    transformStyleAttribute({
+      filename: "inline-value.css",
+      code: Buffer.from(`--lr-probe: ${trimmed}`),
+      errorRecovery: false,
+      visitor: createUrlCollectorVisitor(disallowed),
+    });
+  } catch {
+    // Fallback check when an inline `style="..."` contains multiple `;`-separated declarations
+    try {
+      transformStyleAttribute({
+        filename: "inline-style.css",
+        code: Buffer.from(trimmed),
+        errorRecovery: false,
+        visitor: createUrlCollectorVisitor(disallowed),
+      });
+    } catch {
+      if (/url\s*\(/i.test(trimmed)) {
+        disallowed.push("<malformed-url>");
       }
     }
-  });
+  }
   return disallowed;
+}
+
+export interface StylesheetSecurityReport {
+  readonly syntaxError?: string | undefined;
+  readonly importUrls: readonly string[];
+  readonly disallowedUrls: readonly string[];
+}
+
+/**
+ * Non-throwing stylesheet AST security scan shared by `verifyStylesheetSecurity` and `guardSingleFile`.
+ */
+export function inspectStylesheetSecurity(css: string, file?: string): StylesheetSecurityReport {
+  const importUrls: string[] = [];
+  const disallowedUrls: string[] = [];
+  const urlVisitor = createUrlCollectorVisitor(disallowedUrls);
+
+  try {
+    transform({
+      filename: file ?? "stylesheet.css",
+      code: Buffer.from(css),
+      errorRecovery: false,
+      visitor: {
+        ...urlVisitor,
+        Rule: {
+          import(rule) {
+            importUrls.push(rule.value.url);
+          },
+        },
+      },
+    });
+  } catch (err) {
+    return {
+      syntaxError: err instanceof Error ? err.message : String(err),
+      importUrls,
+      disallowedUrls,
+    };
+  }
+
+  return { importUrls, disallowedUrls };
 }
 
 /**
@@ -83,123 +194,148 @@ function throwUnsafeCss(message: string, file?: string): never {
   });
 }
 
-function parseCssRoot(css: string, file?: string): Root {
-  try {
-    return postcss.parse(css, { from: file });
-  } catch (err) {
-    throwUnsafeCss(`Invalid CSS syntax: ${err instanceof Error ? err.message : String(err)}`, file);
-  }
-}
-
 /**
  * Scans any stylesheet (`theme.css`, `template/style.css`, `print.css`, `component/style.css`, or KaTeX CSS)
- * for `@import` rules and disallowed `url(...)` references (`D-05` Verdict 2 / Ticket 10 Seam 4).
+ * for syntax validity, `@import` rules, and disallowed `url(...)` references (`D-05` Verdict 2).
  */
-export function verifyStylesheetSecurity(css: string, file?: string): Root {
-  const root = parseCssRoot(css, file);
-
-  root.walkAtRules((atRule) => {
-    if (atRule.name.toLowerCase() === "import") {
-      throwUnsafeCss(`CSS @import is forbidden ("@import ${atRule.params}")`, file);
-    }
-  });
-
-  root.walkDecls((decl) => {
-    const badUrls = findDisallowedCssUrlsInValue(decl.value);
-    if (badUrls.length > 0) {
-      throwUnsafeCss(
-        `Disallowed CSS url(...) target(s) in "${decl.prop}": ${badUrls.join(", ")}`,
-        file,
-      );
-    }
-  });
-
-  return root;
-}
-
-const BANNED_COMPONENT_GLOBAL_TAGS = new Set(["html", "body"]);
-
-function scopeSingleSelector(rawSelector: string, hostTag: string, file?: string): string {
-  const processor = selectorParser((selectors) => {
-    selectors.each((sel) => {
-      sel.walk((node) => {
-        if (node.type === "tag" && BANNED_COMPONENT_GLOBAL_TAGS.has(node.value.toLowerCase())) {
-          throwUnsafeCss(
-            `Global "${node.value}" selector is forbidden inside component style.css`,
-            file,
-          );
-        }
-        if (node.type === "pseudo" && node.value.toLowerCase() === ":root") {
-          throwUnsafeCss('Global ":root" selector is forbidden inside component style.css', file);
-        }
-      });
-
-      let touchedHost = false;
-
-      sel.walkPseudos((pseudo) => {
-        const lower = pseudo.value.toLowerCase();
-        if (lower === ":host") {
-          touchedHost = true;
-          if (pseudo.nodes && pseudo.nodes.length > 0) {
-            // `:host(.compact)` -> `lr-compare.compact`
-            const innerStr = pseudo.nodes.map((n) => n.toString().trim()).join("");
-            const replacement = selectorParser().astSync(`${hostTag}${innerStr}`);
-            const firstSel = replacement.first;
-            if (firstSel !== undefined) {
-              pseudo.replaceWith(...firstSel.nodes);
-            }
-          } else {
-            pseudo.replaceWith(selectorParser.tag({ value: hostTag }));
-          }
-        }
-      });
-
-      if (touchedHost) {
-        return;
-      }
-
-      // Check if selector already begins with `hostTag`
-      const firstMeaningful = sel.nodes.find((n) => n.type !== "comment");
-      if (
-        firstMeaningful !== undefined &&
-        firstMeaningful.type === "tag" &&
-        firstMeaningful.value.toLowerCase() === hostTag
-      ) {
-        return;
-      }
-
-      if (firstMeaningful !== undefined) {
-        firstMeaningful.spaces.before = "";
-      }
-      sel.prepend(selectorParser.combinator({ value: " " }));
-      sel.prepend(selectorParser.tag({ value: hostTag }));
-    });
-  });
-
-  return processor.processSync(rawSelector);
-}
-
-function isInsideSkippedAtRule(node: Container): boolean {
-  let curr: Container | Root | undefined = node.parent as Container | Root | undefined;
-  while (curr !== undefined && curr.type !== "root") {
-    if (curr.type === "atrule") {
-      const name = (curr as AtRule).name.toLowerCase();
-      if (name === "keyframes" || name === "-webkit-keyframes" || name === "font-face") {
-        return true;
-      }
-    }
-    curr = curr.parent as Container | Root | undefined;
+export function verifyStylesheetSecurity(css: string, file?: string): void {
+  const report = inspectStylesheetSecurity(css, file);
+  if (report.syntaxError !== undefined) {
+    throwUnsafeCss(`Invalid CSS syntax: ${report.syntaxError}`, file);
   }
-  return false;
+  if (report.importUrls.length > 0) {
+    throwUnsafeCss(`CSS @import is forbidden ("@import ${report.importUrls[0] ?? ""}")`, file);
+  }
+  if (report.disallowedUrls.length > 0) {
+    throwUnsafeCss(`Disallowed CSS url(...) target(s): ${report.disallowedUrls.join(", ")}`, file);
+  }
 }
 
 /**
- * Validates and auto-scopes a component's `style.css` to its Light DOM `<lr-*>` host element:
- * - Prepends `<hostTag> { display: block; }` (or `display: inline;` for inline components) so browser
- *   custom-element defaults never break block margins or `@container` queries.
- * - Rejects `html`, `body`, and `:root` selectors (`unsafe-asset-css`, `exitCode: 1`).
- * - Rewrites `:host` / `:host(<sel>)` and prefixes rules inside top-level, `@media`, `@supports`,
- *   and `@container` blocks while skipping `@keyframes` and `@font-face`.
+ * Recursively inspects and rewrites a `lightningcss` `SelectorComponent[]` array, descending into
+ * `:is()`, `:where()`, `:not()`, `:has()`, `:-webkit-any()`, `:host()`, `:nth-child(... of S)`,
+ * `:local()`, `:global()`, and `::slotted()` so global `html`/`body`/`:root` bans can never be
+ * bypassed inside functional pseudo-classes.
+ */
+function inspectAndRewriteSelector(
+  sel: Selector,
+  hostTag: string,
+  isTopLevel: boolean,
+  file?: string,
+): Selector {
+  const rewritten: SelectorComponent[] = [];
+
+  for (const comp of sel) {
+    if (comp.type === "type") {
+      if (BANNED_COMPONENT_GLOBAL_TAGS.has(comp.name.toLowerCase())) {
+        throwUnsafeCss(
+          `Global "${comp.name}" selector is forbidden inside component style.css`,
+          file,
+        );
+      }
+      rewritten.push(comp);
+      continue;
+    }
+
+    if (comp.type === "pseudo-class") {
+      if (comp.kind === "root") {
+        throwUnsafeCss('Global ":root" selector is forbidden inside component style.css', file);
+      }
+
+      if (comp.kind === "host") {
+        const inner =
+          comp.selectors !== undefined && comp.selectors !== null
+            ? inspectAndRewriteSelector(comp.selectors, hostTag, false, file)
+            : [];
+        rewritten.push({ type: "type", name: hostTag }, ...inner);
+        continue;
+      }
+
+      if (
+        comp.kind === "not" ||
+        comp.kind === "where" ||
+        comp.kind === "is" ||
+        comp.kind === "has"
+      ) {
+        rewritten.push({
+          ...comp,
+          selectors: comp.selectors.map((sub) =>
+            inspectAndRewriteSelector(sub, hostTag, false, file),
+          ),
+        });
+        continue;
+      }
+
+      if (comp.kind === "any") {
+        rewritten.push({
+          ...comp,
+          selectors: comp.selectors.map((sub) =>
+            inspectAndRewriteSelector(sub, hostTag, false, file),
+          ),
+        });
+        continue;
+      }
+
+      if (comp.kind === "nth-child" || comp.kind === "nth-last-child") {
+        if (comp.of !== undefined && comp.of !== null) {
+          rewritten.push({
+            ...comp,
+            of: comp.of.map((sub) => inspectAndRewriteSelector(sub, hostTag, false, file)),
+          });
+          continue;
+        }
+      }
+
+      if (comp.kind === "local" || comp.kind === "global") {
+        rewritten.push({
+          ...comp,
+          selector: inspectAndRewriteSelector(comp.selector, hostTag, false, file),
+        });
+        continue;
+      }
+    }
+
+    if (comp.type === "pseudo-element") {
+      if (
+        comp.kind === "slotted" ||
+        comp.kind === "cue-function" ||
+        comp.kind === "cue-region-function"
+      ) {
+        rewritten.push({
+          ...comp,
+          selector: inspectAndRewriteSelector(comp.selector, hostTag, false, file),
+        });
+        continue;
+      }
+    }
+
+    rewritten.push(comp);
+  }
+
+  if (!isTopLevel) {
+    return rewritten;
+  }
+
+  const first = rewritten[0];
+  if (first !== undefined && first.type === "type" && first.name.toLowerCase() === hostTag) {
+    return rewritten;
+  }
+
+  return [
+    { type: "type", name: hostTag },
+    { type: "combinator", value: "descendant" },
+    ...rewritten,
+  ];
+}
+
+/**
+ * Validates and auto-scopes a component's `style.css` to its Light DOM `<lr-*>` host element
+ * using `lightningcss`:
+ * - Prepends `<hostTag> { display: block; }` (or `display: inline;` for inline components).
+ * - Lowers native CSS Nesting (`& .child`) first so nested rules never double-prefix.
+ * - Recursively rejects `html`, `body`, and `:root` selectors anywhere (including inside `:is/:where/:not/:has`).
+ * - Rewrites `:host` / `:host(<sel>)` and prefixes selectors inside top-level, `@media`, `@supports`,
+ *   and `@container` blocks while automatically skipping `@keyframes` and `@font-face`.
  */
 export function scopeComponentStylesheet(options: {
   readonly css: string;
@@ -215,31 +351,63 @@ export function scopeComponentStylesheet(options: {
     return hostBaseRule;
   }
 
-  const root = verifyStylesheetSecurity(options.css, options.file);
+  verifyStylesheetSecurity(options.css, options.file);
 
-  root.walkRules((rule: Rule) => {
-    if (isInsideSkippedAtRule(rule)) {
-      return;
-    }
-    rule.selector = scopeSingleSelector(rule.selector, hostTag, options.file);
+  const filename = options.file ?? `${hostTag}.css`;
+  // Pass 1: Flatten native CSS Nesting (`&`) before top-level selector prefixing
+  const flattened = transform({
+    filename,
+    code: Buffer.from(options.css),
+    include: Features.Nesting,
+    minify: false,
+    errorRecovery: false,
   });
 
-  return `${hostBaseRule}\n${root.toString().trim()}`;
+  // Pass 2: Recursive global-tag ban + `:host` expansion + `<hostTag>` scoping
+  const scoped = transform({
+    filename,
+    code: flattened.code,
+    minify: false,
+    errorRecovery: false,
+    visitor: {
+      Selector(sel) {
+        return inspectAndRewriteSelector(sel, hostTag, true, options.file);
+      },
+    },
+  });
+
+  const scopedText = Buffer.from(scoped.code).toString("utf8").trim();
+  return scopedText.length > 0 ? `${hostBaseRule}\n${scopedText}` : hostBaseRule;
 }
 
-/** Deterministically merges ordered CSS layers and applies any registered `StyleOptimizer` plugins. */
+/**
+ * Deterministically merges ordered CSS layers, minifies & deduplicates them via `lightningcss`,
+ * and applies any registered `StyleOptimizer` plugins in ascending priority order.
+ */
 export async function mergeAndOptimizeStylesheets(
   layers: readonly string[],
   optimizers: readonly StyleOptimizer[] = [],
 ): Promise<string> {
-  let merged = layers
+  const joined = layers
     .map((chunk) => chunk.trim())
     .filter((chunk) => chunk.length > 0)
     .join("\n\n");
 
+  if (joined.length === 0) {
+    return "";
+  }
+
+  const minified = transform({
+    filename: "report.css",
+    code: Buffer.from(joined),
+    minify: true,
+    errorRecovery: false,
+  });
+
+  let result = Buffer.from(minified.code).toString("utf8").trim();
   const sortedOptimizers = [...optimizers].sort((a, b) => a.priority - b.priority);
   for (const optimizer of sortedOptimizers) {
-    merged = await optimizer.optimize(merged);
+    result = await optimizer.optimize(result);
   }
-  return merged;
+  return result;
 }

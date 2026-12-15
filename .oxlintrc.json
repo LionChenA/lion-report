@@ -9,7 +9,7 @@
   },
   "overrides": [
     {
-      "files": ["vitest.config.ts", "astro.config.*", "src/renderer/astro/src/toolbar-app.js"],
+      "files": ["vitest.config.ts"],
       "rules": {
         "import/no-default-export": "off"
       }

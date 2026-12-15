@@ -11,18 +11,13 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { LionReportError } from "../errors.ts";
 import { guardSingleFile } from "../guard/index.ts";
 import { compileCheckedReportToHtml } from "../render/compile-report.ts";
 import type { Diagnostic, GuardResult } from "../types.ts";
 import { errnoStyleCode } from "./fs-utils.ts";
 import { checkReport } from "./preflight.ts";
-import type { CheckReportOptions, CheckReportResult } from "./preflight.ts";
-import type { VirtualDocState } from "./virtual-mdx-plugin.ts";
-
-/** Transitional constant retained solely for `dev-server.ts` compilation until M2-C removes Astro. */
-export const ASTRO_HOST_ROOT = fileURLToPath(new URL("../../renderer/astro", import.meta.url));
+import type { CheckReportOptions } from "./preflight.ts";
 
 export interface BuildReportOptions extends CheckReportOptions {
   readonly outputPath?: string | undefined;
@@ -43,36 +38,6 @@ function defaultOutputPath(entryPath: string): string {
   const extension = extname(entryPath);
   const stem = basename(entryPath, extension);
   return join(dirname(entryPath), `${stem}.html`);
-}
-
-/** Transitional adapter retained solely so `dev-server.ts` typechecks until M2-C replaces it. */
-export function toVirtualState(result: CheckReportResult, workDir: string): VirtualDocState {
-  const componentPaths: Record<string, string> = {};
-  for (const def of result.catalog.list()) {
-    const asset = result.assetCatalog.components.get(def.name);
-    if (asset !== undefined) componentPaths[def.name] = join(asset.dirPath, "template.liquid");
-  }
-  const bilingual = result.context.bilingual;
-  return {
-    primaryAbs: join(workDir, "primary.mdx"),
-    altAbs: join(workDir, "alt.mdx"),
-    primarySourcePath: result.primary.sourcePath,
-    altSourcePath: result.alt?.sourcePath,
-    primaryBaseDir: result.primary.dir,
-    altBaseDir: result.alt?.dir,
-    primaryExt: result.primary.ext,
-    altExt: result.alt?.ext,
-    primaryPrefix:
-      bilingual && (result.lang === "zh" || result.lang === "en") ? result.lang : undefined,
-    altPrefix:
-      bilingual && (result.altLang === "zh" || result.altLang === "en")
-        ? result.altLang
-        : undefined,
-    tracker: result.mediaTracker,
-    context: result.context,
-    templatePath: join(result.templateAsset.dirPath, "layout.liquid"),
-    componentPaths,
-  };
 }
 
 export async function buildReport(options: BuildReportOptions): Promise<BuildReportResult> {

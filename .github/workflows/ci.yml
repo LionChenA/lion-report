@@ -20,8 +20,6 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 12.26.0
 
       - name: Setup Node.js 24
         uses: actions/setup-node@v4
@@ -38,8 +36,8 @@ jobs:
       - name: Build package dist
         run: pnpm build:pkg
 
-      - name: Verify per-plugin physical storage ledger (transitional until M2-C)
-        run: pnpm verify:hygiene -- --transitional
+      - name: Verify per-plugin physical storage ledger
+        run: pnpm verify:hygiene
 
       - name: Typecheck
         run: pnpm typecheck

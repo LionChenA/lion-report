@@ -70,6 +70,8 @@ export interface MathRenderer {
 export interface PluginAssetContribution {
   readonly kind: "theme" | "component" | "template";
   readonly dirPath: string;
+  /** Asset tier (`4` for `builtinAssetsPlugin`, `3` default for external Cordis plugins). */
+  readonly tier?: 3 | 4 | undefined;
 }
 
 export interface StaticComponentDescriptor {
@@ -121,12 +123,14 @@ export interface DevWorkbenchSnapshot {
   readonly availableTemplates: readonly string[];
   readonly availableLangs: readonly string[];
   readonly catalogPrompt: string;
+  readonly catalogNames?: readonly string[] | undefined;
   readonly diagnostics: readonly Diagnostic[];
   readonly labels?: Readonly<Record<string, string>> | undefined;
 }
 
 export interface DevWorkbenchStatePatch {
   readonly mode?: "product" | "guide" | undefined;
+  readonly sourceMode?: "product" | "showcase" | undefined;
   readonly theme?: string | undefined;
   readonly template?: string | undefined;
   readonly lang?: string | undefined;

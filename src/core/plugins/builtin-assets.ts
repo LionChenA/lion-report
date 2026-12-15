@@ -6,7 +6,7 @@ import type { PluginAssetContribution } from "./types.ts";
 
 /**
  * Enumerates the 11 built-in pure-data asset directories (`2` themes, `2` templates, `7` components)
- * as standard `PluginAssetContribution` descriptors for `builtinAssetsPlugin` and `vanilla.ts`.
+ * as Tier-4 `PluginAssetContribution` descriptors for `builtinAssetsPlugin` and standalone Vanilla callers.
  */
 export function collectBuiltinAssetContributions(
   builtinRoot: string = getDefaultBuiltinAssetsDir(),
@@ -30,6 +30,7 @@ export function collectBuiltinAssetContributions(
       result.push({
         kind,
         dirPath: join(parent, entry.name),
+        tier: 4,
       });
     }
   }

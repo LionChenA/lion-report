@@ -2,7 +2,7 @@
  * Per-Plugin Physical Storage Accounting Metadata (`USS / PSS` + 4 KiB Physical Blocks).
  *
  * Every direct `dependencies` entry in the root `package.json` and every emitted file under `dist/`
- * MUST be partitioned cleanly across `lion-report:kernel` and the built-in plugins below with zero
+ * MUST be partitioned cleanly across `lion-report:kernel` and the built-in units below with zero
  * orphan files and zero overlapping `ownedPaths`.
  */
 
@@ -18,12 +18,14 @@ export interface PluginStorageDescriptor {
   readonly ownedPaths: readonly string[];
 }
 
+export const VITE_TOOLCHAIN_UNIT_ID = "lion-report:vite-toolchain";
+
 export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[] = [
   {
     id: "lion-report:kernel",
     kind: "kernel",
     description:
-      "Cordis 4 micro-kernel, CLI, unified/MDAST Safe MDX gate, 4-point LiquidJS sandbox, Ajv 2020-12, PostCSS scoping & parse5 Single-File Guard",
+      "Cordis 4 micro-kernel, CLI, unified/MDAST Safe MDX gate, 4-point LiquidJS sandbox, Ajv 2020-12 & parse5 Single-File Guard",
     ownedPackages: [
       "cordis",
       "@cordisjs/cli",
@@ -38,9 +40,6 @@ export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[]
       "vfile",
       "liquidjs",
       "ajv",
-      "postcss",
-      "postcss-value-parser",
-      "postcss-selector-parser",
       "parse5",
       "zod",
       "yaml",
@@ -136,34 +135,50 @@ export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[]
     ],
   },
   {
-    id: "lion-report:dev-workbench",
+    id: VITE_TOOLCHAIN_UNIT_ID,
     kind: "builtin-plugin",
     description:
-      "Dev-only native SSE & Shadow DOM <lr-dev-workbench> preview workbench (unmounted in build)",
-    ownedPackages: [],
+      "Vite 8 HMR dev server, Shadow DOM <lr-dev-workbench> & Lightning CSS AST scoping/minification toolchain",
+    ownedPackages: ["vite", "lightningcss"],
     ownedPaths: [
-      "dist/core/dev",
+      "dist/vite",
       "dist/cordis/plugins/dev-workbench.js",
       "dist/cordis/plugins/dev-workbench.d.ts",
     ],
   },
 ] as const;
 
-/** Temporary Demo v0 packages allowed only until M2-C deletes the Astro renderer. */
-export const TRANSITIONAL_M2_PACKAGES: ReadonlySet<string> = new Set(["astro", "@astrojs/mdx"]);
+/** Transitional M2-A/B Astro exemptions retired in M2-C (strict zero-Astro enforcement). */
+export const TRANSITIONAL_M2_PACKAGES: ReadonlySet<string> = new Set();
 
-/** Packages permanently banned from the root core production dependency graph once M2-C lands. */
+/**
+ * Packages banned as direct dependencies in root `package.json` (`postcss` may exist only as Vite 8's
+ * internal transitive dependency inside `lion-report:vite-toolchain`, never directly or in other units).
+ */
+export const BANNED_DIRECT_ROOT_PACKAGES: ReadonlySet<string> = new Set([
+  "postcss",
+  "postcss-selector-parser",
+  "postcss-value-parser",
+]);
+
+/** Packages permanently banned everywhere in the production dependency graph. */
 export const BANNED_CORE_PRODUCTION_PACKAGES: ReadonlySet<string> = new Set([
   "astro",
   "@astrojs/mdx",
-  "vite",
-  "rolldown",
+  "postcss-selector-parser",
+  "postcss-value-parser",
   "esbuild",
   "sharp",
-  "lightningcss",
   "lightningcss-wasm",
   "shiki",
   "echarts",
   "puppeteer",
   "playwright",
 ]);
+
+/**
+ * Strict package-name allowlist for `.node` N-API bindings inside `lion-report:vite-toolchain`.
+ * Every other unit enforces `0` native binary files.
+ */
+export const VITE_TOOLCHAIN_ALLOWED_NATIVE_PACKAGE_RE =
+  /^(?:@rolldown\/binding-[a-z0-9-]+|lightningcss-[a-z0-9-]+|fsevents|napi-windows-process-start-time)$/;

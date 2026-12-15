@@ -2,10 +2,15 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { resolveAssetCatalog } from "../assets/index.ts";
 import { errnoStyleCode } from "../build/fs-utils.ts";
-import { loadCustomPrimitives } from "../build/primitive-assets.ts";
-import { createReportCatalog } from "../catalog/index.ts";
+import {
+  BUILTIN_COMPONENT_EXAMPLES,
+  createReportCatalog,
+  loadPrimitiveFromComponentAsset,
+  primitiveFromStaticDescriptor,
+} from "../catalog/index.ts";
 import { loadReportConfig } from "../config/index.ts";
-import type { PrimitiveDefinition, ResolvedAsset } from "../types.ts";
+import type { PipelineHooks } from "../plugins/types.ts";
+import type { ComponentManifest, PrimitiveDefinition, ResolvedAsset } from "../types.ts";
 import { generateShowcaseBundle } from "./generator.ts";
 import type { ShowcaseBundle } from "./generator.ts";
 
@@ -20,6 +25,8 @@ export interface BuildProjectShowcaseOptions {
   readonly configPath?: string | undefined;
   readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
   readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
+  readonly hooks?: PipelineHooks | undefined;
+  readonly ignoreEngines?: boolean | undefined;
   readonly template?: string | undefined;
   readonly theme?: string | undefined;
 }
@@ -51,6 +58,21 @@ async function writeIfChanged(filePath: string, nextContent: string): Promise<bo
   return true;
 }
 
+async function loadComponentAssetPrimitives(
+  components: ReadonlyMap<string, ResolvedAsset<ComponentManifest>>,
+): Promise<readonly PrimitiveDefinition[]> {
+  const loaded: PrimitiveDefinition[] = [];
+  for (const asset of components.values()) {
+    loaded.push(
+      await loadPrimitiveFromComponentAsset(
+        asset,
+        BUILTIN_COMPONENT_EXAMPLES[asset.manifest.tagName],
+      ),
+    );
+  }
+  return loaded;
+}
+
 export function isGeneratedShowcaseFile(filePath: string, lionReportDir: string): boolean {
   const resolved = resolve(filePath);
   return (
@@ -67,15 +89,23 @@ export async function buildProjectShowcaseBundle(
   const config = await loadReportConfig({
     explicitConfigPath: options.configPath,
     projectRoot,
+    ignoreEngines: options.ignoreEngines,
   });
   const assetCatalog = await resolveAssetCatalog({
     projectRoot,
     builtinAssetsDir: options.builtinAssetsDir,
+    disableDefaultBuiltinScan:
+      options.hooks?.assetPacks !== undefined && options.builtinAssetsDir === undefined,
+    pluginAssetPacks: options.hooks?.assetPacks,
     pluginAssets: options.pluginAssets,
+    ignoreEngines: options.ignoreEngines,
   });
-  const componentPrimitives = await loadCustomPrimitives(assetCatalog.components);
+  const componentPrimitives = await loadComponentAssetPrimitives(assetCatalog.components);
+  const staticPluginPrimitives = (options.hooks?.staticComponents ?? []).map((desc) =>
+    primitiveFromStaticDescriptor(desc),
+  );
   const pluginPrimitives = options.pluginPrimitives ?? [];
-  const allPrimitives = [...pluginPrimitives, ...componentPrimitives];
+  const allPrimitives = [...staticPluginPrimitives, ...pluginPrimitives, ...componentPrimitives];
   const allowOverrideNames = new Set(allPrimitives.map((def) => def.name));
   const catalog = createReportCatalog(allPrimitives, { allowOverrideNames });
   return generateShowcaseBundle({

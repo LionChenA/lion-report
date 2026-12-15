@@ -31,6 +31,10 @@ function runPnpmPack(destinationDir: string): string {
       encoding: "utf8",
       shell: isWin,
       stdio: ["ignore", "pipe", "inherit"],
+      env: {
+        ...process.env,
+        npm_config_manage_package_manager_versions: "false",
+      },
     },
   );
   if (result.status !== 0) {
@@ -67,9 +71,11 @@ function verifyPack(): void {
     renameSync(join(extractDir, "package"), installedPkgDir);
 
     const shippedFiles = collectFiles(installedPkgDir);
-    const leakedAstroCache = shippedFiles.filter((file) => file.includes(".astro/"));
-    if (leakedAstroCache.length > 0) {
-      throw new Error(`Tarball leaked .astro cache files: ${leakedAstroCache.join(", ")}`);
+    const leakedCache = shippedFiles.filter(
+      (file) => file.includes(".astro/") || file.includes(".vite/"),
+    );
+    if (leakedCache.length > 0) {
+      throw new Error(`Tarball leaked bundler cache files: ${leakedCache.join(", ")}`);
     }
 
     const leakedRuntimeTs = shippedFiles.filter(
@@ -86,9 +92,16 @@ function verifyPack(): void {
       throw new Error(`Packed CLI entry missing at ${installedCli}`);
     }
 
-    for (const localeFile of ["locales/en.json", "locales/zh.json"]) {
-      if (!shippedFiles.includes(localeFile)) {
-        throw new Error(`Tarball missing required locale dictionary: ${localeFile}`);
+    for (const requiredFile of [
+      "dist/core/index.js",
+      "dist/cordis/index.js",
+      "dist/vite/index.js",
+      "dist/vite/workbench-client.js",
+      "locales/en.json",
+      "locales/zh.json",
+    ]) {
+      if (!shippedFiles.includes(requiredFile)) {
+        throw new Error(`Tarball missing required shipped artifact: ${requiredFile}`);
       }
     }
 

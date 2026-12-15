@@ -8,5 +8,5 @@
     "rewriteRelativeImportExtensions": true
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["node_modules", "dist", ".astro", "tests", "scripts"]
+  "exclude": ["node_modules", "dist", ".vite", "tests", "scripts"]
 }

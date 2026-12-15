@@ -44,6 +44,8 @@ export interface AssetResolverOptions {
   readonly pluginAssetPacks?: readonly PluginAssetContribution[] | undefined;
   readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
   readonly builtinAssetsDir?: string | undefined;
+  /** When true (and `builtinAssetsDir` is unset), Tier 4 loads solely from `tier: 4` `pluginAssetPacks`. */
+  readonly disableDefaultBuiltinScan?: boolean | undefined;
   readonly protectedComponentNames?: ReadonlySet<string> | undefined;
   readonly ignoreEngines?: boolean | undefined;
 }
@@ -270,8 +272,6 @@ function registerComponent(
     });
   }
 
-  // If overriding an earlier lower-tier component with a different `id`, remove the superseded entry from `byId`
-  // only when the same `id` is overridden; cross-scope `tagName` override keeps `byTag` pointing at the winner.
   byTag.set(tagName, asset);
   byId.set(asset.id, asset);
 }
@@ -383,23 +383,44 @@ export async function resolveAssetCatalog(
     }
   };
 
-  // Tier 4: Built-in `assets/`
-  for (const [kind, subDir] of [
-    ["theme", "themes"],
-    ["template", "templates"],
-    ["component", "components"],
-  ] as const) {
-    const assets = await scanAssetKindContainer({
-      containerDir: join(builtinRoot, subDir),
-      expectedKind: kind,
-      tier: 4,
-      ignoreEngines: options.ignoreEngines,
-      warnings,
-    });
-    for (const asset of assets) registerAny(asset);
+  const tier4Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier === 4);
+  const tier3Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier !== 4);
+  const shouldScanBuiltinDir =
+    options.builtinAssetsDir !== undefined ||
+    (!options.disableDefaultBuiltinScan && tier4Packs.length === 0);
+
+  // Tier 4: Built-in `assets/` (via `builtinAssetsPlugin` Tier-4 packs or standalone Vanilla scan)
+  if (shouldScanBuiltinDir) {
+    for (const [kind, subDir] of [
+      ["theme", "themes"],
+      ["template", "templates"],
+      ["component", "components"],
+    ] as const) {
+      const assets = await scanAssetKindContainer({
+        containerDir: join(builtinRoot, subDir),
+        expectedKind: kind,
+        tier: 4,
+        ignoreEngines: options.ignoreEngines,
+        warnings,
+      });
+      for (const asset of assets) registerAny(asset);
+    }
+  } else {
+    const sortedTier4 = [...tier4Packs].sort((a, b) => a.dirPath.localeCompare(b.dirPath));
+    for (const pack of sortedTier4) {
+      const loaded = await loadValidatedAssetDirectory({
+        dirPath: pack.dirPath,
+        expectedKind: pack.kind,
+        tier: 4,
+        required: true,
+        ignoreEngines: options.ignoreEngines,
+        warnings,
+      });
+      if (loaded !== undefined) registerAny(loaded);
+    }
   }
 
-  // Tier 3: Cordis plugin asset packs
+  // Tier 3: Cordis external plugin asset packs
   if (options.pluginAssetsDir !== undefined) {
     for (const [kind, subDir] of [
       ["theme", "themes"],
@@ -416,7 +437,7 @@ export async function resolveAssetCatalog(
       for (const asset of assets) registerAny(asset);
     }
   }
-  for (const pack of options.pluginAssetPacks ?? []) {
+  for (const pack of tier3Packs) {
     const loaded = await loadValidatedAssetDirectory({
       dirPath: pack.dirPath,
       expectedKind: pack.kind,

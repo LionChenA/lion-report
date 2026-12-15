@@ -2,8 +2,10 @@ import { CURRENT_LION_REPORT_VERSION } from "../assets/semver.ts";
 
 export interface BuildCspDirectiveOptions {
   readonly scriptHashes: readonly string[];
-  /** Dev-mode only override (`'self'`); production `buildReport()` always keeps `'none'`. */
-  readonly connectSrc?: "'none'" | "'self'" | undefined;
+  /** Dev-mode only override (`'self' ws: wss:`); production `buildReport()` always keeps `'none'`. */
+  readonly connectSrc?: string | undefined;
+  /** Dev-mode only override (`'self' 'unsafe-inline'`); production `buildReport()` always uses SHA-256 hashes or `'none'`. */
+  readonly scriptSrcOverride?: string | undefined;
 }
 
 /**
@@ -12,7 +14,9 @@ export interface BuildCspDirectiveOptions {
  */
 export function buildMandatoryCspPolicy(options: BuildCspDirectiveOptions): string {
   const connectSrc = options.connectSrc ?? "'none'";
-  const scriptSrc = options.scriptHashes.length === 0 ? "'none'" : options.scriptHashes.join(" ");
+  const scriptSrc =
+    options.scriptSrcOverride ??
+    (options.scriptHashes.length === 0 ? "'none'" : options.scriptHashes.join(" "));
 
   return (
     [
@@ -57,7 +61,7 @@ export interface AssembleSingleFileHtmlOptions {
 
 /**
  * Assembles the final deterministic single-file HTML5 document with mandatory `<meta>` CSP at the
- * top of `<head>`, provenance metadata, merged inline `<style>`, body markup, and L1 scripts.
+ * top of `<head>`, provenance metadata, merged inline `<style data-lr-styles>`, body markup, and L1 scripts.
  */
 export function assembleSingleFileHtml(options: AssembleSingleFileHtmlOptions): string {
   const csp = buildMandatoryCspPolicy({ scriptHashes: options.cspScriptHashes });

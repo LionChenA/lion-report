@@ -4,10 +4,10 @@
  *
  * Scans ONLY the production dependency graph (`pnpm list --prod --depth Infinity --json`),
  * deduplicating physical files by `(stat.dev, stat.ino)`:
- *   1. Enforces `0` orphan/unclaimed production dependencies in root `package.json`.
- *   2. Enforces `0` banned redundant/umbrella packages & `0` native binary files (`.node`,
- *      `.dylib`, `.so`, `.dll`) across production dependencies (pass `--transitional` prior
- *      to M2-C Astro removal to isolate `astro` / `@astrojs/mdx` in a dedicated ledger row).
+ *   1. Enforces `0` orphan/unclaimed production dependencies and `0` banned direct root deps.
+ *   2. Enforces `0` banned redundant/umbrella packages (including transitive `postcss` outside
+ *      `lion-report:vite-toolchain`) & strict regex-allowlisted `.node` binaries inside
+ *      `lion-report:vite-toolchain` (`0` native binaries in all other units).
  *   3. Verifies exact integer `PSS` conservation: `sum(owner.pssAllocatedBytes) === totalAllocatedBytes`.
  *   4. Emits a per-plugin physical storage breakdown (and `--json` / `$GITHUB_STEP_SUMMARY` output).
  */
@@ -17,8 +17,10 @@ import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   BANNED_CORE_PRODUCTION_PACKAGES,
+  BANNED_DIRECT_ROOT_PACKAGES,
   CORE_STORAGE_LEDGER_DESCRIPTORS,
-  TRANSITIONAL_M2_PACKAGES,
+  VITE_TOOLCHAIN_ALLOWED_NATIVE_PACKAGE_RE,
+  VITE_TOOLCHAIN_UNIT_ID,
 } from "../src/core/plugins/ledger-metadata.ts";
 import type { PluginStorageDescriptor } from "../src/core/plugins/ledger-metadata.ts";
 
@@ -44,6 +46,7 @@ interface PhysicalFileRecord {
   readonly key: string;
   readonly samplePath: string;
   readonly packageName: string;
+  readonly rawPackageName: string;
   readonly logicalBytes: number;
   readonly allocatedBytes: number;
   readonly isNativeBinary: boolean;
@@ -75,6 +78,10 @@ function queryProductionDependencyGraph(): readonly PnpmListProject[] {
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
       shell: isWin,
+      env: {
+        ...process.env,
+        npm_config_manage_package_manager_versions: "false",
+      },
     },
   );
   if (result.status !== 0) {
@@ -110,6 +117,7 @@ function isNativeBinaryFile(filePath: string): boolean {
 function scanDirectoryPhysicalFiles(
   dirPath: string,
   packageName: string,
+  rawPackageName: string,
   ownerId: string,
   fileLedger: Map<string, PhysicalFileRecord>,
 ): void {
@@ -121,7 +129,7 @@ function scanDirectoryPhysicalFiles(
     return;
   }
   if (rootStat.isFile()) {
-    recordSingleFile(dirPath, rootStat, packageName, ownerId, fileLedger);
+    recordSingleFile(dirPath, rootStat, packageName, rawPackageName, ownerId, fileLedger);
     return;
   }
   if (!rootStat.isDirectory()) {
@@ -145,7 +153,7 @@ function scanDirectoryPhysicalFiles(
       if (st.isDirectory()) {
         stack.push(fullPath);
       } else if (st.isFile()) {
-        recordSingleFile(fullPath, st, packageName, ownerId, fileLedger);
+        recordSingleFile(fullPath, st, packageName, rawPackageName, ownerId, fileLedger);
       }
     }
   }
@@ -160,6 +168,7 @@ function recordSingleFile(
     readonly blocks?: number;
   },
   packageName: string,
+  rawPackageName: string,
   ownerId: string,
   fileLedger: Map<string, PhysicalFileRecord>,
 ): void {
@@ -173,6 +182,7 @@ function recordSingleFile(
     key,
     samplePath: fullPath,
     packageName,
+    rawPackageName,
     logicalBytes: st.size,
     allocatedBytes: computeAllocatedBytes(st),
     isNativeBinary: isNativeBinaryFile(fullPath),
@@ -242,8 +252,17 @@ function distributeProportional(total: number, owners: readonly string[]): Map<s
   return shares;
 }
 
+function isAllowedNativeBinaryRecord(rec: PhysicalFileRecord): boolean {
+  if (extname(rec.samplePath).toLowerCase() !== ".node") {
+    return false;
+  }
+  if (rec.owners.size !== 1 || !rec.owners.has(VITE_TOOLCHAIN_UNIT_ID)) {
+    return false;
+  }
+  return VITE_TOOLCHAIN_ALLOWED_NATIVE_PACKAGE_RE.test(rec.rawPackageName);
+}
+
 function runHygieneAudit(): void {
-  const transitional = process.argv.includes("--transitional");
   const emitJson = process.argv.includes("--json");
 
   const pkgJson = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
@@ -251,19 +270,15 @@ function runHygieneAudit(): void {
   };
   const directDeps = Object.keys(pkgJson.dependencies ?? {}).sort();
 
-  const descriptors: PluginStorageDescriptor[] = [...CORE_STORAGE_LEDGER_DESCRIPTORS];
-  if (transitional) {
-    const presentTransitional = directDeps.filter((d) => TRANSITIONAL_M2_PACKAGES.has(d));
-    if (presentTransitional.length > 0) {
-      descriptors.push({
-        id: "transitional:demo-v0-astro",
-        kind: "external-plugin",
-        description: "Temporary Demo v0 Astro renderer (scheduled for deletion in M2-C)",
-        ownedPackages: presentTransitional,
-        ownedPaths: ["dist/renderer/astro"],
-      });
-    }
+  // 0. Direct root dependency ban (`postcss` must never be declared directly in root `package.json`)
+  const bannedDirect = directDeps.filter((dep) => BANNED_DIRECT_ROOT_PACKAGES.has(dep));
+  if (bannedDirect.length > 0) {
+    throw new Error(
+      `Banned direct production dependencies in root package.json: ${bannedDirect.join(", ")}.`,
+    );
   }
+
+  const descriptors: PluginStorageDescriptor[] = [...CORE_STORAGE_LEDGER_DESCRIPTORS];
 
   // 1. Orphan direct dependency check
   const claimedDirect = new Map<string, string>();
@@ -303,16 +318,27 @@ function runHygieneAudit(): void {
     ownerPackageCounts.set(desc.id, reachable.size);
 
     for (const pkg of reachable.values()) {
-      const isTransitionalAllowed = transitional && desc.id === "transitional:demo-v0-astro";
-      if (!isTransitionalAllowed && BANNED_CORE_PRODUCTION_PACKAGES.has(pkg.name)) {
+      if (BANNED_CORE_PRODUCTION_PACKAGES.has(pkg.name)) {
         bannedFound.add(`${pkg.name}@${pkg.version} (via ${desc.id})`);
       }
-      scanDirectoryPhysicalFiles(pkg.path, `${pkg.name}@${pkg.version}`, desc.id, fileLedger);
+      if (pkg.name === "postcss" && desc.id !== VITE_TOOLCHAIN_UNIT_ID) {
+        bannedFound.add(
+          `${pkg.name}@${pkg.version} (disallowed outside ${VITE_TOOLCHAIN_UNIT_ID}, found via ${desc.id})`,
+        );
+      }
+      scanDirectoryPhysicalFiles(
+        pkg.path,
+        `${pkg.name}@${pkg.version}`,
+        pkg.name,
+        desc.id,
+        fileLedger,
+      );
     }
 
     for (const relOwnedPath of desc.ownedPaths) {
       scanDirectoryPhysicalFiles(
         join(REPO_ROOT, relOwnedPath),
+        `self:${relOwnedPath}`,
         `self:${relOwnedPath}`,
         desc.id,
         fileLedger,
@@ -379,9 +405,24 @@ function runHygieneAudit(): void {
     );
     ownerPackageCounts.set(wsId, reachable.size);
     for (const pkg of reachable.values()) {
-      scanDirectoryPhysicalFiles(pkg.path, `${pkg.name}@${pkg.version}`, wsId, fileLedger);
+      if (pkg.name === "postcss") {
+        bannedFound.add(`${pkg.name}@${pkg.version} (disallowed in workspace plugin ${wsId})`);
+      }
+      scanDirectoryPhysicalFiles(
+        pkg.path,
+        `${pkg.name}@${pkg.version}`,
+        pkg.name,
+        wsId,
+        fileLedger,
+      );
     }
-    scanDirectoryPhysicalFiles(join(wsProj.path, "dist"), `self:${wsId}`, wsId, fileLedger);
+    scanDirectoryPhysicalFiles(
+      join(wsProj.path, "dist"),
+      `self:${wsId}`,
+      `self:${wsId}`,
+      wsId,
+      fileLedger,
+    );
   }
 
   // 3. Aggregate USS / PSS / Logical / Allocated 4K Blocks per owner
@@ -420,6 +461,7 @@ function runHygieneAudit(): void {
   for (const rec of fileLedger.values()) {
     totalLogicalBytes += rec.logicalBytes;
     totalAllocatedBytes += rec.allocatedBytes;
+    const allowedNative = rec.isNativeBinary && isAllowedNativeBinaryRecord(rec);
     if (rec.isNativeBinary) {
       totalNativeBinariesCount += 1;
     }
@@ -441,7 +483,7 @@ function runHygieneAudit(): void {
       bucket.pssAllocatedBytes += pssAllocShares.get(ownerId) ?? 0;
       if (rec.isNativeBinary) {
         bucket.nativeBinaries.push(`${rec.packageName}: ${rec.samplePath}`);
-        if (!(transitional && ownerId === "transitional:demo-v0-astro")) {
+        if (!allowedNative) {
           strictNativeViolations.push(`${ownerId} -> ${rec.packageName} (${rec.samplePath})`);
         }
       }
@@ -487,7 +529,7 @@ function runHygieneAudit(): void {
 
   if (strictNativeViolations.length > 0) {
     throw new Error(
-      `Native binary files detected in pure-JS production graph:\n  ${strictNativeViolations.join("\n  ")}`,
+      `Unapproved native binary files detected in production dependency graph:\n  ${strictNativeViolations.join("\n  ")}`,
     );
   }
 
@@ -499,7 +541,7 @@ function runHygieneAudit(): void {
   }
 
   const mdLines: string[] = [
-    `### Per-Plugin Physical Storage Ledger${transitional ? " (Transitional M2-A)" : ""}`,
+    "### Per-Plugin Physical Storage Ledger",
     "",
     "| Plugin / Unit | Packages | Files | Logical Size | Physical (4K Blocks) | Block Slack | USS (Marginal) | PSS (Attributed) | Native Bins |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|",

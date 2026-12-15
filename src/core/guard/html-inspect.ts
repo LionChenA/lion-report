@@ -1,12 +1,15 @@
 import { parse } from "parse5";
 import type { DefaultTreeAdapterTypes } from "parse5";
-import postcss from "postcss";
 import {
   CANONICAL_L1_BEHAVIOR_ORDER,
   computeCspScriptSha256,
   isKnownL1Behavior,
 } from "../render/behaviors.ts";
-import { SAME_DOCUMENT_FRAGMENT_RE, findDisallowedCssUrlsInValue } from "../render/css-scope.ts";
+import {
+  SAME_DOCUMENT_FRAGMENT_RE,
+  findDisallowedCssUrlsInValue,
+  inspectStylesheetSecurity,
+} from "../render/css-scope.ts";
 import type { Diagnostic } from "../types.ts";
 
 export const GUARD_ERROR_CODE = "single-file-guard-failed";
@@ -141,41 +144,34 @@ function checkNavigationHref(
 }
 
 function inspectStylesheetBlock(css: string, sourceLabel: string, diagnostics: Diagnostic[]): void {
-  let root;
-  try {
-    root = postcss.parse(css);
-  } catch (err) {
+  const report = inspectStylesheetSecurity(css, sourceLabel);
+  if (report.syntaxError !== undefined) {
     pushGuardFailure(
       diagnostics,
       TAG_INLINE,
-      `Malformed CSS in ${sourceLabel}: ${err instanceof Error ? err.message : String(err)}`,
+      `Malformed CSS in ${sourceLabel}: ${report.syntaxError}`,
       "Ensure every inline <style> block contains valid CSS.",
     );
     return;
   }
 
-  root.walkAtRules((atRule) => {
-    if (atRule.name.toLowerCase() === "import") {
-      pushGuardFailure(
-        diagnostics,
-        TAG_EXTERNAL,
-        `@import in ${sourceLabel} fetches an external stylesheet`,
-        "Inline every stylesheet into <style>; external @import is forbidden.",
-      );
-    }
-  });
+  for (const imp of report.importUrls) {
+    pushGuardFailure(
+      diagnostics,
+      TAG_EXTERNAL,
+      `@import "${imp}" in ${sourceLabel} fetches an external stylesheet`,
+      "Inline every stylesheet into <style>; external @import is forbidden.",
+    );
+  }
 
-  root.walkDecls((decl) => {
-    const badUrls = findDisallowedCssUrlsInValue(decl.value);
-    for (const url of badUrls) {
-      pushGuardFailure(
-        diagnostics,
-        TAG_EXTERNAL,
-        `url(${url}) in ${sourceLabel} (${decl.prop}) fetches a disallowed resource`,
-        "Reference only data:image/*, data:font/woff2;base64,*, or #fragment inside CSS url().",
-      );
-    }
-  });
+  for (const url of report.disallowedUrls) {
+    pushGuardFailure(
+      diagnostics,
+      TAG_EXTERNAL,
+      `url(${url}) in ${sourceLabel} fetches a disallowed resource`,
+      "Reference only data:image/*, data:font/woff2;base64,*, or #fragment inside CSS url().",
+    );
+  }
 }
 
 function inspectInlineStyleAttr(
@@ -369,7 +365,7 @@ function inspectSvgElement(el: DefaultTreeAdapterTypes.Element, diagnostics: Dia
 }
 
 /**
- * Full HTML5 & inline `<svg>` AST inspection via `parse5` + `postcss` (`D-05` Verdict 2):
+ * Full HTML5 & inline `<svg>` AST inspection via `parse5` + `lightningcss` (`D-05` Verdict 2):
  * escaped `&lt;script src="..."&gt;` inside `<pre><code>` is parsed as `#text`, never as elements.
  */
 export function inspectSingleFileHtml(html: string): readonly Diagnostic[] {

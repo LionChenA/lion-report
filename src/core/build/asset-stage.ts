@@ -111,6 +111,8 @@ export async function resolveBuildAssets(
     cliThemePath,
     projectRoot: input.projectRoot,
     builtinAssetsDir: input.builtinAssetsDir,
+    disableDefaultBuiltinScan:
+      input.hooks?.assetPacks !== undefined && input.builtinAssetsDir === undefined,
     pluginAssetPacks: input.hooks?.assetPacks,
     pluginAssets: input.pluginAssets,
     ignoreEngines: input.ignoreEngines,

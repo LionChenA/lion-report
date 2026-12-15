@@ -1,7 +1,46 @@
-import { getBrowserGlobal } from "../behaviors/dom-types.ts";
-import type { MinimalShadowRoot } from "../behaviors/dom-types.ts";
+/**
+ * Browser ESM client for `<lr-dev-workbench>` served directly via Vite 8's Oxc pipeline.
+ *
+ * Self-contained structural DOM & Vite `import.meta.hot` types keep root `tsconfig.json` strictly on
+ * `"lib": ["ES2024"]` + `"types": ["node"]` with zero `any` and zero external relative imports.
+ */
 
-interface ClientSnapshot {
+interface WorkbenchElement {
+  textContent: string | null;
+  innerHTML: string;
+  value?: string | undefined;
+  getAttribute(name: string): string | null;
+  setAttribute(name: string, value: string): void;
+  removeAttribute(name: string): void;
+  querySelector(selector: string): WorkbenchElement | null;
+  querySelectorAll(selector: string): ArrayLike<WorkbenchElement>;
+  addEventListener(type: string, listener: () => void): void;
+  attachShadow?(init: { readonly mode: "open" | "closed" }): WorkbenchShadowRoot;
+}
+
+interface WorkbenchShadowRoot {
+  innerHTML: string;
+  querySelector(selector: string): WorkbenchElement | null;
+  querySelectorAll(selector: string): ArrayLike<WorkbenchElement>;
+}
+
+interface WorkbenchDocument {
+  readonly documentElement: WorkbenchElement;
+  querySelector(selector: string): WorkbenchElement | null;
+}
+
+interface MinimalViteHot {
+  on<T = unknown>(event: string, cb: (payload: T) => void): void;
+  send<T = unknown>(event: string, data?: T): void;
+}
+
+interface ClientDiagnostic {
+  readonly severity: "error" | "warning";
+  readonly code: string;
+  readonly message: string;
+}
+
+export interface WorkbenchClientSnapshot {
   readonly mode: "product" | "guide";
   readonly hasProductEntry: boolean;
   readonly activeTheme: string;
@@ -12,12 +51,14 @@ interface ClientSnapshot {
   readonly availableTemplates: readonly string[];
   readonly availableLangs: readonly string[];
   readonly catalogPrompt: string;
-  readonly diagnostics: ReadonlyArray<{
-    readonly severity: "error" | "warning";
-    readonly code: string;
-    readonly message: string;
-  }>;
+  readonly diagnostics: readonly ClientDiagnostic[];
   readonly labels?: Readonly<Record<string, string>> | undefined;
+}
+
+interface CssUpdateEventPayload {
+  readonly css: string;
+  readonly assetsProvenance?: string | undefined;
+  readonly snapshot: WorkbenchClientSnapshot;
 }
 
 function escapeClientHtml(raw: string): string {
@@ -28,11 +69,11 @@ function escapeClientHtml(raw: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function labelOf(snap: ClientSnapshot, key: string, fallback: string): string {
+function labelOf(snap: WorkbenchClientSnapshot, key: string, fallback: string): string {
   return snap.labels?.[key] ?? fallback;
 }
 
-function renderWorkbenchShadowHtml(snap: ClientSnapshot, open: boolean): string {
+export function renderWorkbenchShadowHtml(snap: WorkbenchClientSnapshot, open: boolean): string {
   const errCount = snap.diagnostics.filter((d) => d.severity === "error").length;
   const warnCount = snap.diagnostics.length - errCount;
   const badgeText =
@@ -113,9 +154,9 @@ pre{max-height:150px;overflow:auto;padding:8px;border-radius:6px;background:#f6f
 <button type="button" class="pill" data-act="toggle"><span>lion-report</span><span class="dot">${escapeClientHtml(badgeText)}</span></button>`;
 }
 
-function initDevWorkbenchClient(): void {
-  const win = getBrowserGlobal();
-  const doc = win.document;
+export function initViteWorkbenchClient(): void {
+  const g = globalThis as unknown as { readonly document?: WorkbenchDocument | undefined };
+  const doc = g.document;
   if (doc === undefined) return;
 
   const host = doc.querySelector("lr-dev-workbench");
@@ -124,21 +165,13 @@ function initDevWorkbenchClient(): void {
   const rawInitial = host.getAttribute("data-lr-snapshot");
   if (rawInitial === null) return;
 
-  let snapshot = JSON.parse(rawInitial) as ClientSnapshot;
-  let isOpen = false;
-  const shadow: MinimalShadowRoot = host.attachShadow({ mode: "open" });
+  let snapshot = JSON.parse(rawInitial) as WorkbenchClientSnapshot;
+  let isOpen = snapshot.diagnostics.some((d) => d.severity === "error");
+  const shadow: WorkbenchShadowRoot = host.attachShadow({ mode: "open" });
+  const hot = (import.meta as ImportMeta & { readonly hot?: MinimalViteHot | undefined }).hot;
 
-  const postPatch = (patch: Record<string, string>): void => {
-    if (win.fetch === undefined) return;
-    void win
-      .fetch("/__lr_state", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(patch),
-      })
-      .then(() => {
-        win.location?.reload();
-      });
+  const sendPatch = (patch: Readonly<Record<string, string>>): void => {
+    hot?.send("lr:patch-state", patch);
   };
 
   const render = (): void => {
@@ -155,7 +188,7 @@ function initDevWorkbenchClient(): void {
       const btn = modeBtns[i];
       btn?.addEventListener("click", () => {
         const val = btn.getAttribute("data-val");
-        if (val !== null) postPatch({ mode: val });
+        if (val !== null) sendPatch({ mode: val });
       });
     }
 
@@ -174,37 +207,46 @@ function initDevWorkbenchClient(): void {
 
     const themeSel = shadow.querySelector('select[data-act="theme"]');
     themeSel?.addEventListener("change", () => {
-      if (themeSel.value !== undefined) postPatch({ theme: themeSel.value });
+      if (themeSel.value !== undefined) sendPatch({ theme: themeSel.value });
     });
 
     const tplSel = shadow.querySelector('select[data-act="template"]');
     tplSel?.addEventListener("change", () => {
-      if (tplSel.value !== undefined) postPatch({ template: tplSel.value });
+      if (tplSel.value !== undefined) sendPatch({ template: tplSel.value });
     });
 
     const langSel = shadow.querySelector('select[data-act="lang"]');
     langSel?.addEventListener("change", () => {
-      if (langSel.value !== undefined) postPatch({ lang: langSel.value });
+      if (langSel.value !== undefined) sendPatch({ lang: langSel.value });
     });
   };
 
   render();
 
-  if (win.EventSource !== undefined) {
-    const es = new win.EventSource("/__lr_events");
-    es.addEventListener("snapshot", (ev) => {
-      try {
-        snapshot = JSON.parse(ev.data) as ClientSnapshot;
-        render();
-      } catch {
-        // Ignore malformed snapshot frame.
+  if (hot !== undefined) {
+    hot.on<WorkbenchClientSnapshot>("lr:snapshot", (nextSnap) => {
+      snapshot = nextSnap;
+      if (nextSnap.diagnostics.some((d) => d.severity === "error")) {
+        isOpen = true;
       }
+      host.setAttribute("data-lr-snapshot", JSON.stringify(nextSnap));
+      render();
     });
-    es.addEventListener("reload", () => {
-      es.close();
-      win.location?.reload();
+
+    hot.on<CssUpdateEventPayload>("lr:css-update", (payload) => {
+      const styleEl = doc.querySelector("style[data-lr-styles]");
+      if (styleEl !== null) {
+        styleEl.textContent = payload.css;
+      }
+      if (payload.assetsProvenance !== undefined) {
+        const metaEl = doc.querySelector('meta[name="lion-report-assets"]');
+        metaEl?.setAttribute("content", payload.assetsProvenance);
+      }
+      snapshot = payload.snapshot;
+      host.setAttribute("data-lr-snapshot", JSON.stringify(payload.snapshot));
+      render();
     });
   }
 }
 
-initDevWorkbenchClient();
+initViteWorkbenchClient();
