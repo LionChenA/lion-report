@@ -83,7 +83,7 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
       }),
     ).toBe(0);
     expect(bldOut.join("")).toContain("✓ build:");
-    expect(await readFile(outHtml, "utf8")).toContain("#F6F8FA");
+    expect(await readFile(outHtml, "utf8")).toMatch(/#f6f8fa/i);
 
     await writeFile(join(workspace, "bad.mdx"), "---\ntitle: bad\n---\n\n<FakeTag />\n");
     const badErr: string[] = [];

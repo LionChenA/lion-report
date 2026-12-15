@@ -11,8 +11,8 @@ import {
   loadProjectAssetLockfile,
 } from "../../src/core/assets/lock-state.ts";
 import { satisfiesSemverRange, verifyEngineCompatibility } from "../../src/core/assets/semver.ts";
-import { createDevWorkbenchEnhancer } from "../../src/core/dev/workbench.ts";
 import { LionReportError } from "../../src/core/errors.ts";
+import { createDevWorkbenchEnhancer } from "../../src/vite/workbench.ts";
 import {
   canonicalizeBcp47,
   getLocalesDirectory,
@@ -274,15 +274,15 @@ describe("M2-A · Locked 4-point LiquidJS sandbox & optional prop normalization"
   });
 });
 
-describe("M2-A · PostCSS security scan & Light DOM <lr-*> auto-scoping", () => {
-  it("derives deterministic host tags and scopes :host, @container, and @media while banning html/:root", () => {
+describe("M2-A/C · Lightning CSS security scan & Light DOM <lr-*> auto-scoping", () => {
+  it("derives deterministic host tags, lowers CSS Nesting, scopes :host/@container, and recursively blocks :is(html)/:where(:root)", () => {
     expect(deriveComponentHostTag("@lion-report/kpi-grid")).toBe("lr-kpi-grid");
     expect(deriveComponentHostTag("@acme/status-pill")).toBe("lr-acme-status-pill");
 
     const scoped = scopeComponentStylesheet({
       css: `
         :host { container-type: inline-size; }
-        :host(.compact) .grid { gap: 0.5rem; }
+        :host(.compact) .grid { gap: 0.5rem; & .item { font-weight: 600; } }
         @container (min-width: 30rem) { .grid { grid-template-columns: repeat(2, 1fr); } }
         @keyframes pulse { from { opacity: 0.5; } to { opacity: 1; } }
       `,
@@ -291,19 +291,27 @@ describe("M2-A · PostCSS security scan & Light DOM <lr-*> auto-scoping", () => 
     });
 
     expect(scoped).toContain("lr-kpi-grid { display: block; }");
-    expect(scoped).toContain("lr-kpi-grid { container-type: inline-size; }");
+    expect(scoped).toMatch(/lr-kpi-grid\s*\{\s*container-type:\s*inline-size;\s*\}/);
     expect(scoped).toContain("lr-kpi-grid.compact .grid");
-    expect(scoped).toContain("@container (min-width: 30rem) { lr-kpi-grid .grid");
-    expect(scoped).toContain("from { opacity: 0.5; }");
+    expect(scoped).toContain("lr-kpi-grid.compact .grid .item");
+    expect(scoped).toMatch(/@container \(width >= 30rem\)\s*\{\s*lr-kpi-grid \.grid/);
+    expect(scoped).toMatch(/from\s*\{\s*opacity:\s*\.?5;\s*\}/);
     expect(scoped).not.toContain("lr-kpi-grid from");
 
-    expect(() =>
-      scopeComponentStylesheet({
-        css: ":root { --color-primary: red; }",
-        hostTag: "lr-callout",
-        componentKind: "block",
-      }),
-    ).toThrowError(LionReportError);
+    for (const forbiddenSelector of [
+      ":root { --color-primary: red; }",
+      ":is(h1, html) { margin: 0; }",
+      ":where(:root) .x { color: red; }",
+      ":not(body) { padding: 0; }",
+    ]) {
+      expect(() =>
+        scopeComponentStylesheet({
+          css: forbiddenSelector,
+          hostTag: "lr-callout",
+          componentKind: "block",
+        }),
+      ).toThrowError(LionReportError);
+    }
 
     expect(() =>
       verifyStylesheetSecurity('@import url("https://evil.example/a.css");'),
@@ -315,12 +323,15 @@ describe("M2-A · PostCSS security scan & Light DOM <lr-*> auto-scoping", () => 
     ]);
   });
 
-  it("runs StyleOptimizer hooks in deterministic priority order", async () => {
+  it("minifies via lightningcss and runs StyleOptimizer hooks in deterministic priority order", async () => {
     const merged = await mergeAndOptimizeStylesheets(
       ["a { color: red; }", "b { color: blue; }"],
-      [{ id: "trim-newlines", priority: 10, optimize: (css) => css.replaceAll("\n\n", "\n") }],
+      [
+        { id: "step-a", priority: 5, optimize: (css) => `${css}/*a*/` },
+        { id: "step-b", priority: 10, optimize: (css) => `${css}/*b*/` },
+      ],
     );
-    expect(merged).toBe("a { color: red; }\nb { color: blue; }");
+    expect(merged).toBe("a{color:red}b{color:#00f}/*a*//*b*/");
   });
 });
 
