@@ -1,8 +1,25 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/figure",
   "kind": "component",
-  "schemaVersion": 1,
-  "name": "Figure",
   "version": "0.1.0",
-  "description": "Self-closing local-media figure with width modes, caption, and attribution source.",
-  "entry": "Figure.astro"
+  "description": "Self-closing local-media figure with caption and source.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "Figure",
+  "componentKind": "block",
+  "slots": "none",
+  "tokens": [
+    "colors.card",
+    "colors.muted",
+    "colors.muted-foreground",
+    "colors.border",
+    "rounded.md",
+    "spacing.sm",
+    "spacing.md"
+  ]
 }

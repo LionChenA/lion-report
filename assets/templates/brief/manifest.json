@@ -1,9 +1,27 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/brief",
   "kind": "template",
-  "schemaVersion": 1,
-  "name": "brief",
   "version": "0.1.0",
-  "description": "Compact single-column 72ch report skeleton",
-  "entry": "Template.astro",
-  "defaultToc": false
+  "description": "Compact single-column executive brief skeleton with collapsible top TOC and generous reading measure.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "defaultToc": false,
+  "defaultTheme": "editorial",
+  "requires": {
+    "components": [
+      "@lion-report/callout",
+      "@lion-report/kpi-grid",
+      "@lion-report/compare",
+      "@lion-report/timeline",
+      "@lion-report/decision",
+      "@lion-report/figure",
+      "@lion-report/badge"
+    ]
+  },
+  "behaviors": ["theme-toggle", "lang-toggle"]
 }

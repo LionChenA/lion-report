@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { canonicalizeBcp47 } from "../core/i18n/index.ts";
 import { LionReportError, buildReport, checkReport, startDevServer } from "../core/index.ts";
 import type { ReportLang } from "../core/index.ts";
 import { formatCliJsonEnvelope, formatCliSuccessText } from "./cli-format.ts";
@@ -38,12 +39,8 @@ export interface DevFlags {
 }
 
 export function parseLangOption(lang: string | undefined): ReportLang | undefined {
-  if (lang === undefined || lang === "zh" || lang === "en") return lang;
-  throw new LionReportError({
-    code: "invalid-option",
-    exitCode: 2,
-    message: `Invalid --lang value "${lang}"; expected "zh" or "en".`,
-  });
+  if (lang === undefined) return undefined;
+  return canonicalizeBcp47(lang, "--lang");
 }
 
 function parsePort(portText: string | undefined): number | undefined {
@@ -118,7 +115,7 @@ export async function runBuildCommand(input: {
     pluginAssets: report.getPluginAssets(),
     pluginPrimitives: report.getPluginPrimitives(),
   });
-  const summary = `${result.outputPath} (${result.bytes} B, ${result.lang}, ${result.theme}/${result.template})`;
+  const summary = `${result.outputPath} (${String(result.bytes)} B, ${result.lang}, ${result.theme}/${result.template})`;
   if (options.json === true) {
     return formatCliJsonEnvelope({
       ok: true,
@@ -158,7 +155,7 @@ export async function runCheckCommand(input: {
     pluginAssets: report.getPluginAssets(),
     pluginPrimitives: report.getPluginPrimitives(),
   });
-  const summary = `${entryPath} (${result.lang}, ${result.theme}/${result.template}, ${result.diagnostics.length} warning(s))`;
+  const summary = `${entryPath} (${result.lang}, ${result.theme}/${result.template}, ${String(result.diagnostics.length)} warning(s))`;
   if (options.json === true) {
     return formatCliJsonEnvelope({
       ok: true,
@@ -200,7 +197,7 @@ export async function runDevCommand(input: {
     pluginPrimitives: report.getPluginPrimitives(),
   });
   try {
-    const info = handle.toolbarEnabled ? `${handle.url} (Astro Dev Toolbar workbench)` : handle.url;
+    const info = handle.toolbarEnabled ? `${handle.url} (Dev Workbench)` : handle.url;
     writeStdout(`${formatCliSuccessText("dev", info)}\n`);
     if (options.open === true) {
       openBrowser(handle.url);

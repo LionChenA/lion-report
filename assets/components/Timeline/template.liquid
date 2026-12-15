@@ -1,0 +1,14 @@
+<ol class="lr-timeline">
+  {% for item in items %}
+    <li class="lr-timeline-item" data-status="{{ item.status | default: 'pending' }}">
+      <span class="lr-timeline-dot" aria-hidden="true"></span>
+      <div class="lr-timeline-content">
+        <div class="lr-timeline-head">
+          <time class="lr-timeline-date">{{ item.date }}</time>
+          <span class="lr-timeline-title">{{ item.title }}</span>
+        </div>
+        {% if item.detail %}<p class="lr-timeline-detail">{{ item.detail }}</p>{% endif %}
+      </div>
+    </li>
+  {% endfor %}
+</ol>

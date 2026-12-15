@@ -1,0 +1,11 @@
+@media print {
+  .lr-header-actions,
+  .lr-toc-sidebar,
+  .lr-toc-mobile {
+    display: none !important;
+  }
+
+  .lr-template-research[data-has-toc="true"] .lr-research-body {
+    display: block !important;
+  }
+}

@@ -1,0 +1,22 @@
+{% assign item_count = items | size %}
+{% if columns %}
+  {% assign resolved_cols = columns %}
+{% elsif item_count > 4 %}
+  {% assign resolved_cols = 4 %}
+{% else %}
+  {% assign resolved_cols = item_count %}
+{% endif %}
+<section class="lr-kpi-grid" data-columns="{{ resolved_cols }}">
+  <div class="lr-kpi-cards">
+    {% for item in items %}
+      <article class="lr-kpi-card" data-tone="{{ item.tone | default: 'neutral' }}">
+        <div class="lr-kpi-label">{{ item.label }}</div>
+        <div class="lr-kpi-row">
+          <span class="lr-kpi-value">{{ item.value }}</span>
+          {% if item.delta %}<span class="lr-kpi-delta">{{ item.delta }}</span>{% endif %}
+        </div>
+        {% if item.note %}<p class="lr-kpi-note">{{ item.note }}</p>{% endif %}
+      </article>
+    {% endfor %}
+  </div>
+</section>

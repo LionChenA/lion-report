@@ -115,13 +115,16 @@ export async function runAssetsCommand(input: {
   ];
   const entries = selected.map((asset) => ({
     kind: asset.manifest.kind,
-    name: asset.manifest.name,
+    id: asset.id,
+    name: asset.shortName,
     version: asset.manifest.version,
     tier: asset.tier,
+    ownershipState: asset.ownershipState,
+    integrity: asset.integrity,
     dirPath: asset.dirPath,
-    entryPath: asset.entryPath,
+    files: asset.files,
   }));
-  const summary = `${entries.length} ${kind ?? "asset"}(s) resolved`;
+  const summary = `${String(entries.length)} ${kind ?? "asset"}(s) resolved`;
   if (json === true) {
     return formatCliJsonEnvelope({
       ok: true,
@@ -134,7 +137,10 @@ export async function runAssetsCommand(input: {
   }
   return [
     formatCliSuccessText("assets", summary),
-    ...entries.map((item) => `  ${item.kind}\t${item.name}\ttier-${item.tier}\t${item.dirPath}`),
+    ...entries.map(
+      (item) =>
+        `  ${item.kind}\t${item.id}\ttier-${String(item.tier)}\t${item.ownershipState}\t${item.dirPath}`,
+    ),
   ].join("\n");
 }
 
@@ -144,7 +150,7 @@ export async function runCleanCommand(input: {
 }): Promise<string> {
   const startedAt = Date.now();
   const result = await cleanTempWorkspaces({ includeCache: input.cache === true });
-  const summary = `removed ${result.removedCount} temp workspace(s)`;
+  const summary = `removed ${String(result.removedCount)} temp workspace(s)`;
   if (input.json === true) {
     return formatCliJsonEnvelope({
       ok: true,

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { LionReportError } from "../errors.ts";
+import type { MediaOptimizer } from "../plugins/types.ts";
 
 const EXTENSION_MIMES: ReadonlyMap<string, string> = new Map([
   [".png", "image/png"],
@@ -110,17 +111,42 @@ export async function inlineMediaFile(
   rawSrc: string,
   baseDir: string,
   budgetTracker: MediaBudgetTracker,
+  mediaOptimizers?: readonly MediaOptimizer[],
 ): Promise<InlinedMedia> {
   guardSrc(rawSrc);
-  const mime = extensionMime(rawSrc);
+  let mime = extensionMime(rawSrc);
   const absolutePath = resolve(baseDir, rawSrc);
-  let bytes: Buffer;
+  let rawBuffer: Buffer;
   try {
-    bytes = await readFile(absolutePath);
+    rawBuffer = await readFile(absolutePath);
   } catch {
     throw mediaError("asset-not-found", `Asset not found or unreadable: ${absolutePath}`, rawSrc);
   }
-  const size = bytes.byteLength;
+
+  if (mime === "image/svg+xml") {
+    assertSvgSafe(rawBuffer.toString("utf8"), rawSrc);
+  }
+
+  let currentBytes: Uint8Array = rawBuffer;
+  if (mediaOptimizers !== undefined && mediaOptimizers.length > 0) {
+    const sorted = [...mediaOptimizers].sort((a, b) => a.priority - b.priority);
+    const ext = extname(rawSrc).toLowerCase();
+    for (const optimizer of sorted) {
+      const optimized = await optimizer.optimize({
+        bytes: currentBytes,
+        mime,
+        ext,
+        sourcePath: absolutePath,
+      });
+      currentBytes = optimized.bytes;
+      mime = optimized.mime;
+    }
+    if (mime === "image/svg+xml") {
+      assertSvgSafe(Buffer.from(currentBytes).toString("utf8"), rawSrc);
+    }
+  }
+
+  const size = currentBytes.byteLength;
   if (budgetTracker.maxImageBytes > 0 && size > budgetTracker.maxImageBytes) {
     throw mediaError(
       "asset-size-exceeded",
@@ -138,11 +164,11 @@ export async function inlineMediaFile(
       rawSrc,
     );
   }
-  if (mime === "image/svg+xml") assertSvgSafe(bytes.toString("utf8"), rawSrc);
+
   budgetTracker.usedTotalBytes += size;
   return {
     rawSrc,
-    dataUri: `data:${mime};base64,${bytes.toString("base64")}`,
+    dataUri: `data:${mime};base64,${Buffer.from(currentBytes).toString("base64")}`,
     bytes: size,
     absolutePath,
   };
@@ -154,6 +180,7 @@ export interface ValidateMediaOptions {
   readonly maxTotalImageBytes: number;
   /** Pass a shared tracker to enforce one cumulative budget across primary + --alt; its limits win. */
   readonly budgetTracker?: MediaBudgetTracker | undefined;
+  readonly mediaOptimizers?: readonly MediaOptimizer[] | undefined;
 }
 
 export async function validateAndInlineMedia(
@@ -163,7 +190,7 @@ export async function validateAndInlineMedia(
   const tracker = options.budgetTracker ?? createMediaBudgetTracker(options);
   const results: InlinedMedia[] = [];
   for (const ref of refs) {
-    results.push(await inlineMediaFile(ref, options.baseDir, tracker));
+    results.push(await inlineMediaFile(ref, options.baseDir, tracker, options.mediaOptimizers));
   }
   return results;
 }

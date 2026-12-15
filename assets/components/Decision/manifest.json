@@ -1,8 +1,27 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/decision",
   "kind": "component",
-  "schemaVersion": 1,
-  "name": "Decision",
   "version": "0.1.0",
-  "description": "Architecture or policy decision record block with approval status badge and metadata.",
-  "entry": "Decision.astro"
+  "description": "Decision record block with approval status metadata.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "Decision",
+  "componentKind": "block",
+  "slots": "markdown",
+  "tokens": [
+    "colors.card",
+    "colors.foreground",
+    "colors.muted-foreground",
+    "colors.border",
+    "colors.primary",
+    "colors.accent",
+    "colors.destructive",
+    "rounded.md",
+    "spacing.md"
+  ]
 }

@@ -1,0 +1,6 @@
+@media print {
+  .lr-header-actions,
+  .lr-toc-top {
+    display: none !important;
+  }
+}

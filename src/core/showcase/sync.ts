@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { resolveAssetCatalog } from "../assets/index.ts";
 import { errnoStyleCode } from "../build/fs-utils.ts";
 import { loadCustomPrimitives } from "../build/primitive-assets.ts";
-import { BUILTIN_PRIMITIVES, createReportCatalog } from "../catalog/index.ts";
+import { createReportCatalog } from "../catalog/index.ts";
 import { loadReportConfig } from "../config/index.ts";
 import type { PrimitiveDefinition, ResolvedAsset } from "../types.ts";
 import { generateShowcaseBundle } from "./generator.ts";
@@ -67,25 +67,17 @@ export async function buildProjectShowcaseBundle(
   const config = await loadReportConfig({
     explicitConfigPath: options.configPath,
     projectRoot,
-    userConfigDir: options.userConfigDir,
   });
   const assetCatalog = await resolveAssetCatalog({
     projectRoot,
-    userConfigDir: options.userConfigDir,
     builtinAssetsDir: options.builtinAssetsDir,
     pluginAssets: options.pluginAssets,
   });
-  const customPrimitives = await loadCustomPrimitives(assetCatalog.components);
+  const componentPrimitives = await loadCustomPrimitives(assetCatalog.components);
   const pluginPrimitives = options.pluginPrimitives ?? [];
-  const allowOverrideNames = new Set([
-    ...BUILTIN_PRIMITIVES.map((def) => def.name),
-    ...customPrimitives.map((def) => def.name),
-    ...pluginPrimitives.map((def) => def.name),
-  ]);
-  const catalog = createReportCatalog(
-    [...BUILTIN_PRIMITIVES, ...pluginPrimitives, ...customPrimitives],
-    { allowOverrideNames },
-  );
+  const allPrimitives = [...pluginPrimitives, ...componentPrimitives];
+  const allowOverrideNames = new Set(allPrimitives.map((def) => def.name));
+  const catalog = createReportCatalog(allPrimitives, { allowOverrideNames });
   return generateShowcaseBundle({
     catalog,
     assetCatalog,

@@ -184,15 +184,21 @@ describe("Cordis ReportService effect lifecycle", () => {
     const pluginAsset: ResolvedAsset<ThemeManifest> = {
       manifest: {
         kind: "theme",
-        schemaVersion: 1,
-        name: "plugin-sunset",
+        schemaVersion: "0.1",
+        id: "@plugin/sunset",
         version: "0.1.0",
         description: "plugin theme",
-        entry: "DESIGN.md",
+        license: "MIT",
+        author: "test",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
       },
-      tier: 4,
+      id: "@plugin/sunset",
+      shortName: "sunset",
+      tier: 3,
       dirPath: themeDir,
-      entryPath: join(themeDir, "DESIGN.md"),
+      files: ["DESIGN.md"],
+      ownershipState: "local",
+      integrity: "sha256-0000000000000000000000000000000000000000000000000000000000000000",
     };
     const pluginPrimitive: PrimitiveDefinition = defineReportPrimitive({
       name: "Notice",
@@ -213,11 +219,11 @@ describe("Cordis ReportService effect lifecycle", () => {
       pCtx.report.registerPrimitive(pluginPrimitive);
     });
 
-    expect(report.getPluginAssets().map((a) => a.manifest.name)).toEqual(["plugin-sunset"]);
+    expect(report.getPluginAssets().map((a) => a.id)).toEqual(["@plugin/sunset"]);
     expect(report.getPluginPrimitives().map((p) => p.name)).toEqual(["Notice"]);
 
     const assetsJson = await cli.execute(new Input.Argv(["assets", "themes", "--json"]));
-    expect(assetsJson).toContain("plugin-sunset");
+    expect(assetsJson).toContain("@plugin/sunset");
     const catOut = await cli.execute(new Input.Argv(["catalog", "--primitive", "Notice"]));
     expect(catOut).toContain("### Notice");
 

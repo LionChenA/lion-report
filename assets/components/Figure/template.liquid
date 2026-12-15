@@ -1,0 +1,6 @@
+<figure class="lr-figure" data-width="{{ width | default: 'prose' }}">
+  <img src="{{ src }}" alt="{{ alt }}">
+  {% if caption or source %}
+    <figcaption class="lr-figure-caption">{{ caption }}{% if caption and source %} · {% endif %}{% if source %}<span class="lr-figure-source">{{ source }}</span>{% endif %}</figcaption>
+  {% endif %}
+</figure>

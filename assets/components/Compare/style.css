@@ -1,0 +1,92 @@
+.lr-compare {
+  margin: var(--spacing-md) 0;
+  min-width: 0;
+}
+
+.lr-table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--rounded-md);
+  background: var(--color-card);
+}
+
+.lr-table-scroll table {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-collapse: collapse;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-foreground);
+}
+
+.lr-table-scroll th,
+.lr-table-scroll td {
+  padding: var(--spacing-sm) var(--spacing-md);
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.lr-table-scroll th {
+  background: var(--color-muted);
+  font-weight: 600;
+  color: var(--color-foreground);
+  white-space: nowrap;
+}
+
+.lr-compare[data-lr-behavior="sort-table"] .lr-table-scroll th {
+  cursor: pointer;
+}
+
+.lr-table-scroll tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.lr-compare[data-compact="true"] .lr-table-scroll th,
+.lr-compare[data-compact="true"] .lr-table-scroll td {
+  padding: var(--spacing-xs) var(--spacing-sm);
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+}
+
+.lr-compare[data-highlight="1"] th:nth-child(1),
+.lr-compare[data-highlight="1"] td:nth-child(1),
+.lr-compare[data-highlight="2"] th:nth-child(2),
+.lr-compare[data-highlight="2"] td:nth-child(2),
+.lr-compare[data-highlight="3"] th:nth-child(3),
+.lr-compare[data-highlight="3"] td:nth-child(3),
+.lr-compare[data-highlight="4"] th:nth-child(4),
+.lr-compare[data-highlight="4"] td:nth-child(4),
+.lr-compare[data-highlight="5"] th:nth-child(5),
+.lr-compare[data-highlight="5"] td:nth-child(5),
+.lr-compare[data-highlight="6"] th:nth-child(6),
+.lr-compare[data-highlight="6"] td:nth-child(6),
+.lr-compare[data-highlight="7"] th:nth-child(7),
+.lr-compare[data-highlight="7"] td:nth-child(7),
+.lr-compare[data-highlight="8"] th:nth-child(8),
+.lr-compare[data-highlight="8"] td:nth-child(8) {
+  background: color-mix(in oklab, var(--color-primary) 9%, var(--color-card));
+}
+
+.lr-compare[data-highlight="1"] th:nth-child(1),
+.lr-compare[data-highlight="2"] th:nth-child(2),
+.lr-compare[data-highlight="3"] th:nth-child(3),
+.lr-compare[data-highlight="4"] th:nth-child(4),
+.lr-compare[data-highlight="5"] th:nth-child(5),
+.lr-compare[data-highlight="6"] th:nth-child(6),
+.lr-compare[data-highlight="7"] th:nth-child(7),
+.lr-compare[data-highlight="8"] th:nth-child(8) {
+  background: color-mix(in oklab, var(--color-primary) 16%, var(--color-muted));
+  color: var(--color-primary);
+}
+
+.lr-compare-caption {
+  margin-top: var(--spacing-xs);
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+  color: var(--color-muted-foreground);
+}

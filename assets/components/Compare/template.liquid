@@ -1,0 +1,4 @@
+<figure class="lr-compare"{% if compact %} data-compact="true"{% endif %}{% if highlight %} data-highlight="{{ highlight }}"{% endif %}{% if sortable %} data-lr-behavior="sort-table"{% endif %}>
+  <div class="lr-table-scroll">{% slot %}</div>
+  {% if caption %}<figcaption class="lr-compare-caption">{{ caption }}</figcaption>{% endif %}
+</figure>

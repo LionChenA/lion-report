@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { createBuiltinCatalog } from "../../src/core/catalog/index.ts";
 import { runGate } from "../../src/core/gate/index.ts";
+import { createKatexSyntaxExtension } from "../../src/core/plugins/katex.ts";
+import type { SyntaxExtension } from "../../src/core/plugins/types.ts";
 
-const gate = (source: string) => runGate(source, createBuiltinCatalog());
+const catalog = createBuiltinCatalog();
+const gate = (source: string, syntaxExtensions?: readonly SyntaxExtension[]) =>
+  runGate(source, catalog, { syntaxExtensions });
 const errorCodes = (source: string) =>
   gate(source)
     .diagnostics.filter((d) => d.severity === "error")
@@ -32,7 +36,7 @@ describe("safe mdx hard gate", () => {
       "",
       '<KpiGrid columns={3} items={[{ label: "L", value: "V", delta: "+1", tone: "success", note: "n" }]} />',
       "",
-      '<Compare caption="C" highlight={2} compact>',
+      '<Compare caption="C" highlight={2} compact sortable>',
       "",
       "| A | B |",
       "|---|---|",
@@ -55,6 +59,34 @@ describe("safe mdx hard gate", () => {
     expect(result.mediaRefs).toHaveLength(1);
     expect(result.mediaRefs[0]?.src).toBe("./media/a.png");
     expect(result.mediaRefs[0]?.kind).toBe("figure");
+  });
+
+  it("catches malformed JSX / Acorn syntax errors as structured mdx-syntax-error with 1-indexed line & column", () => {
+    const unclosed = gate('---\ntitle: T\n---\n\n<Callout title="broken">no close\n');
+    expect(unclosed.ok).toBe(false);
+    expect(unclosed.diagnostics[0]?.code).toBe("mdx-syntax-error");
+    expect(typeof unclosed.diagnostics[0]?.line).toBe("number");
+
+    const brokenAcorn = gate("Text with {1 + * 2} broken JS expression\n");
+    expect(brokenAcorn.ok).toBe(false);
+    expect(brokenAcorn.diagnostics[0]?.code).toBe("mdx-syntax-error");
+    expect(brokenAcorn.diagnostics[0]?.line).toBe(1);
+  });
+
+  it("supports remark-math syntax extension when mounted and treats $...$ braces as MDX expressions when unmounted (features.katex = false)", () => {
+    const mathDoc =
+      "Euler formula $\\frac{e^{i\\pi} + 1}{2} = 0$ and\n\n$$\n\\sum_{k=1}^{n} k^2\n$$\n";
+    // Mounted KaTeX syntax extension: `{i\pi}` inside `$...$` parses as inlineMath / math, NOT mdxTextExpression!
+    const withMath = gate(mathDoc, [createKatexSyntaxExtension()]);
+    expect(withMath.ok).toBe(true);
+    expect(withMath.diagnostics).toEqual([]);
+
+    // Unmounted (features.katex = false): `{i\pi}` is parsed by remark-mdx and rejected!
+    const withoutMath = gate(mathDoc, []);
+    expect(withoutMath.ok).toBe(false);
+    expect(["mdx-expression-forbidden", "mdx-syntax-error"]).toContain(
+      withoutMath.diagnostics[0]?.code,
+    );
   });
 
   it("strips frontmatter, keeps 1-indexed lines, never parses YAML braces as expressions", () => {

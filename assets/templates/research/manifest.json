@@ -1,9 +1,27 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/research",
   "kind": "template",
-  "schemaVersion": 1,
-  "name": "research",
   "version": "0.1.0",
-  "description": "Research report skeleton with sticky desktop sidebar TOC",
-  "entry": "Template.astro",
-  "defaultToc": true
+  "description": "Two-column research dossier skeleton with sticky desktop sidebar TOC, mobile disclosure TOC, and lead summary card.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "defaultToc": true,
+  "defaultTheme": "editorial",
+  "requires": {
+    "components": [
+      "@lion-report/callout",
+      "@lion-report/kpi-grid",
+      "@lion-report/compare",
+      "@lion-report/timeline",
+      "@lion-report/decision",
+      "@lion-report/figure",
+      "@lion-report/badge"
+    ]
+  },
+  "behaviors": ["theme-toggle", "lang-toggle"]
 }

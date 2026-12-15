@@ -91,6 +91,16 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
       await runVanillaCli(["check", "bad.mdx"], { cwd: workspace, stderr: (c) => badErr.push(c) }),
     ).toBe(1);
     expect(badErr.join("")).toContain("[FAIL] unknown-tag");
+    expect(badErr.join("")).toContain("  ↳ Fix:");
+
+    const badErrZh: string[] = [];
+    expect(
+      await runVanillaCli(["check", "bad.mdx", "--ui-lang", "zh"], {
+        cwd: workspace,
+        stderr: (c) => badErrZh.push(c),
+      }),
+    ).toBe(1);
+    expect(badErrZh.join("")).toContain("  ↳ 修复:");
 
     const dashOut: string[] = [];
     expect(

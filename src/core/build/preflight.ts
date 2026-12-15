@@ -1,6 +1,17 @@
 import { readFile } from "node:fs/promises";
 import { dirname, extname, resolve } from "node:path";
+import type { ResolvedAssetCatalog } from "../assets/index.ts";
+import { extractTocEntries, validateBilingualPair } from "../bilingual/index.ts";
+import { loadReportConfigWithMeta, parseDocumentFrontmatter } from "../config/index.ts";
+import type { CliBuildFlags, ReportConfigOverrides } from "../config/index.ts";
 import { LionReportError } from "../errors.ts";
+import { runGate } from "../gate/index.ts";
+import type { MdNode } from "../gate/index.ts";
+import { createMediaBudgetTracker, validateAndInlineMedia } from "../media/index.ts";
+import type { InlinedMedia, MediaBudgetTracker } from "../media/index.ts";
+import { createKatexMathRenderer, createKatexSyntaxExtension } from "../plugins/katex.ts";
+import { createShikiCodeBlockRenderer, isPlainTextCodeFence } from "../plugins/shiki.ts";
+import type { CodeBlockRenderer, PipelineHooks } from "../plugins/types.ts";
 import type {
   Diagnostic,
   PrimitiveDefinition,
@@ -12,18 +23,11 @@ import type {
   TemplateManifest,
   ThemeManifest,
 } from "../types.ts";
-import { loadReportConfig, parseDocumentFrontmatter } from "../config/index.ts";
-import type { CliBuildFlags, ReportConfigOverrides } from "../config/index.ts";
-import type { ResolvedAssetCatalog } from "../assets/index.ts";
-import { extractTocEntries, validateBilingualPair } from "../bilingual/index.ts";
-import { runGate } from "../gate/index.ts";
-import { createMediaBudgetTracker, validateAndInlineMedia } from "../media/index.ts";
-import type { InlinedMedia, MediaBudgetTracker } from "../media/index.ts";
+import { resolveBuildAssets } from "./asset-stage.ts";
 import { assembleRenderContext } from "./context.ts";
 import type { ReportRenderContext } from "./context.ts";
-import { escapeBareBraces } from "./mdx-preprocess.ts";
-import { resolveBuildAssets } from "./asset-stage.ts";
 import { errnoStyleCode } from "./fs-utils.ts";
+import { escapeBareBraces } from "./mdx-preprocess.ts";
 
 export interface CheckReportOptions {
   readonly entryPath: string;
@@ -38,11 +42,14 @@ export interface CheckReportOptions {
   readonly builtinAssetsDir?: string | undefined;
   readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
   readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
+  readonly hooks?: PipelineHooks | undefined;
+  readonly ignoreEngines?: boolean | undefined;
 }
 
 export interface DocParse {
   readonly frontmatter: ReportFrontmatter;
   readonly gateBody: string;
+  readonly ast?: MdNode | undefined;
   readonly dir: string;
   readonly ext: string;
   readonly source: string;
@@ -51,6 +58,8 @@ export interface DocParse {
 
 export interface CheckReportResult {
   readonly config: ReportConfig;
+  readonly resolvedProjectRoot: string;
+  readonly hooks: PipelineHooks;
   readonly diagnostics: readonly Diagnostic[];
   readonly lang: ReportLang;
   readonly altLang?: ReportLang | undefined;
@@ -60,11 +69,70 @@ export interface CheckReportResult {
   readonly assetCatalog: ResolvedAssetCatalog;
   readonly themeAsset?: ResolvedAsset<ThemeManifest> | undefined;
   readonly templateAsset: ResolvedAsset<TemplateManifest>;
+  readonly templateLayoutLiquid: string;
+  readonly templateStyleCss: string;
+  readonly templatePrintCss: string;
   readonly context: ReportRenderContext;
   readonly dataUris: readonly InlinedMedia[];
+  readonly primaryMediaBySrc: ReadonlyMap<string, string>;
+  readonly altMediaBySrc: ReadonlyMap<string, string>;
   readonly mediaTracker: MediaBudgetTracker;
   readonly primary: DocParse;
   readonly alt?: DocParse | undefined;
+}
+
+export function createDefaultPipelineHooksForConfig(config: ReportConfig): PipelineHooks {
+  return {
+    syntaxExtensions: config.features.katex !== false ? [createKatexSyntaxExtension()] : [],
+    codeBlockRenderers: config.features.shiki ? [createShikiCodeBlockRenderer()] : [],
+    mathRenderers:
+      config.features.katex !== false
+        ? [createKatexMathRenderer({ output: config.features.katex })]
+        : [],
+  };
+}
+
+function collectFastUnlistedCodeLangWarnings(
+  root: MdNode | undefined,
+  filePath: string,
+  renderers: readonly CodeBlockRenderer[],
+): Diagnostic[] {
+  if (root === undefined || renderers.length === 0) return [];
+  const sorted = [...renderers].sort((a, b) => b.priority - a.priority);
+  const warnings: Diagnostic[] = [];
+
+  function visit(node: MdNode): void {
+    if (node.type === "code") {
+      const rawLang = (node.lang ?? "").trim();
+      if (!isPlainTextCodeFence(rawLang)) {
+        const lower = rawLang.toLowerCase();
+        const claimed = sorted.some((r) => {
+          if (Array.isArray(r.languages)) {
+            return r.languages.some((item) => item.toLowerCase() === lower);
+          }
+          return r.supportsLanguage !== undefined ? r.supportsLanguage(rawLang) : true;
+        });
+        if (!claimed) {
+          warnings.push({
+            severity: "warning",
+            code: "shiki-lang-unlisted",
+            message: `Code fence language "${rawLang}" is not in the 25 built-in Shiki languages; rendered as plain text.`,
+            file: filePath,
+            line: node.position?.start?.line,
+            column: node.position?.start?.column,
+            hint: "Install and enable @lion-report/plugin-shiki-full in .lion-report/config.json if highlighting for this language is needed.",
+          });
+        }
+      }
+      return;
+    }
+    for (const child of node.children ?? []) {
+      visit(child);
+    }
+  }
+
+  visit(root);
+  return warnings;
 }
 
 async function readInput(path: string): Promise<string> {
@@ -99,15 +167,22 @@ function cliDefaultsFrom(options: CheckReportOptions): ReportConfigOverrides["de
 
 export async function checkReport(options: CheckReportOptions): Promise<CheckReportResult> {
   const source = await readInput(options.entryPath);
-  const config = await loadReportConfig({
-    cliOverrides: { defaults: cliDefaultsFrom(options) },
-    explicitConfigPath: options.configPath,
-    projectRoot: options.projectRoot,
-    userConfigDir: options.userConfigDir,
-  });
-  const parsed = parseDocumentFrontmatter(source, options.entryPath);
   const entryDir = dirname(resolve(options.entryPath));
   const entryExt = extname(options.entryPath).toLowerCase();
+
+  const {
+    config,
+    resolvedProjectRoot,
+    warnings: configWarnings,
+  } = await loadReportConfigWithMeta({
+    cliOverrides: { defaults: cliDefaultsFrom(options) },
+    explicitConfigPath: options.configPath,
+    projectRoot: options.projectRoot ?? entryDir,
+    ignoreEngines: options.ignoreEngines,
+  });
+
+  const hooks = options.hooks ?? createDefaultPipelineHooksForConfig(config);
+  const parsed = parseDocumentFrontmatter(source, options.entryPath);
 
   const cli: CliBuildFlags = {
     lang: options.lang,
@@ -120,11 +195,12 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     frontmatter: parsed.frontmatter,
     config,
     entryDir,
-    projectRoot: options.projectRoot,
-    userConfigDir: options.userConfigDir,
+    projectRoot: resolvedProjectRoot,
     builtinAssetsDir: options.builtinAssetsDir,
     pluginAssets: options.pluginAssets,
     pluginPrimitives: options.pluginPrimitives,
+    hooks,
+    ignoreEngines: options.ignoreEngines,
   });
 
   const altSource = options.altPath === undefined ? undefined : await readInput(options.altPath);
@@ -145,21 +221,34 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
   let lang = resolvedAssets.effective.lang;
   let altLang: ReportLang | undefined;
   if (bilingual && altParsed !== undefined) {
-    const pair = validateBilingualPair(parsed.frontmatter, altParsed.frontmatter, { cli, config });
+    const pair = validateBilingualPair(parsed.frontmatter, altParsed.frontmatter, {
+      cli,
+      config,
+      templateDefaultTheme: resolvedAssets.templateAsset.manifest.defaultTheme,
+    });
     lang = pair.lang;
     altLang = pair.altLang;
   }
 
-  const primaryBody = entryExt === ".md" ? escapeBareBraces(parsed.body) : parsed.body;
+  const protectMath = (hooks.syntaxExtensions ?? []).some((ext) => ext.protectMathBracesInMd);
+  const primaryBody =
+    entryExt === ".md" ? escapeBareBraces(parsed.body, { protectMath }) : parsed.body;
   const altBody =
     altParsed === undefined
       ? ""
       : altExt === ".md"
-        ? escapeBareBraces(altParsed.body)
+        ? escapeBareBraces(altParsed.body, { protectMath })
         : altParsed.body;
 
-  const primaryGate = runGate(primaryBody, resolvedAssets.catalog);
-  const altGate = bilingual ? runGate(altBody, resolvedAssets.catalog) : undefined;
+  const primaryGate = runGate(primaryBody, resolvedAssets.catalog, {
+    syntaxExtensions: hooks.syntaxExtensions,
+  });
+  const altGate = bilingual
+    ? runGate(altBody, resolvedAssets.catalog, {
+        syntaxExtensions: hooks.syntaxExtensions,
+      })
+    : undefined;
+
   const gateDiagnostics: Diagnostic[] = [
     ...primaryGate.diagnostics.map((d) => ({ ...d, file: d.file ?? options.entryPath })),
     ...(altGate !== undefined && options.altPath !== undefined
@@ -167,12 +256,18 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
       : []),
   ];
   if (gateDiagnostics.some((d) => d.severity === "error")) {
+    const firstSyntaxErr = gateDiagnostics.find((d) => d.code === "mdx-syntax-error");
     throw new LionReportError({
-      code: "safe-mdx-gate-failed",
+      code: firstSyntaxErr !== undefined ? "mdx-syntax-error" : "safe-mdx-gate-failed",
       exitCode: 1,
-      message: "Safe MDX gate rejected the report body",
+      message:
+        firstSyntaxErr !== undefined
+          ? firstSyntaxErr.message
+          : "Safe MDX gate rejected the report body",
       diagnostics: gateDiagnostics,
-      hint: "Fix every error diagnostic; warnings (body-h1-warning) do not block the build.",
+      hint:
+        firstSyntaxErr?.hint ??
+        "Fix every error diagnostic; warnings (body-h1-warning) do not block the build.",
     });
   }
 
@@ -181,19 +276,23 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     budgetTracker: tracker,
     maxImageBytes: config.limits.maxImageBytes,
     maxTotalImageBytes: config.limits.maxTotalImageBytes,
+    mediaOptimizers: hooks.mediaOptimizers,
   };
-  const dataUris: InlinedMedia[] = [
-    ...(await validateAndInlineMedia(
-      primaryGate.mediaRefs.map((ref) => ref.src),
-      { baseDir: entryDir, ...mediaOptions },
-    )),
-    ...(altGate !== undefined && altDir !== undefined
+  const primaryInlined = await validateAndInlineMedia(
+    primaryGate.mediaRefs.map((ref) => ref.src),
+    { baseDir: entryDir, ...mediaOptions },
+  );
+  const altInlined =
+    altGate !== undefined && altDir !== undefined
       ? await validateAndInlineMedia(
           altGate.mediaRefs.map((ref) => ref.src),
           { baseDir: altDir, ...mediaOptions },
         )
-      : []),
-  ];
+      : [];
+
+  const dataUris: InlinedMedia[] = [...primaryInlined, ...altInlined];
+  const primaryMediaBySrc = new Map(primaryInlined.map((m) => [m.rawSrc, m.dataUri]));
+  const altMediaBySrc = new Map(altInlined.map((m) => [m.rawSrc, m.dataUri]));
 
   const primaryToc = extractTocEntries(primaryBody, { langPrefix: bilingual ? lang : undefined });
   const altToc =
@@ -211,9 +310,25 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     inlineCss: resolvedAssets.inlineCss,
   });
 
+  const codeLangWarnings = [
+    ...collectFastUnlistedCodeLangWarnings(
+      primaryGate.ast,
+      options.entryPath,
+      hooks.codeBlockRenderers ?? [],
+    ),
+    ...(altGate !== undefined && options.altPath !== undefined
+      ? collectFastUnlistedCodeLangWarnings(
+          altGate.ast,
+          options.altPath,
+          hooks.codeBlockRenderers ?? [],
+        )
+      : []),
+  ];
+
   const primary: DocParse = {
     frontmatter: parsed.frontmatter,
     gateBody: primaryBody,
+    ast: primaryGate.ast,
     dir: entryDir,
     ext: entryExt,
     source,
@@ -228,6 +343,7 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
       : {
           frontmatter: altParsed.frontmatter,
           gateBody: altBody,
+          ast: altGate?.ast,
           dir: altDir,
           ext: altExt,
           source: altSource ?? "",
@@ -236,7 +352,14 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
 
   return {
     config,
-    diagnostics: gateDiagnostics.filter((d) => d.severity === "warning"),
+    resolvedProjectRoot,
+    hooks,
+    diagnostics: [
+      ...configWarnings,
+      ...resolvedAssets.warnings,
+      ...gateDiagnostics.filter((d) => d.severity === "warning"),
+      ...codeLangWarnings,
+    ],
     lang,
     altLang,
     theme: resolvedAssets.effective.theme,
@@ -245,8 +368,13 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     assetCatalog: resolvedAssets.assetCatalog,
     themeAsset: resolvedAssets.themeAsset,
     templateAsset: resolvedAssets.templateAsset,
+    templateLayoutLiquid: resolvedAssets.templateLayoutLiquid,
+    templateStyleCss: resolvedAssets.templateStyleCss,
+    templatePrintCss: resolvedAssets.templatePrintCss,
     context,
     dataUris,
+    primaryMediaBySrc,
+    altMediaBySrc,
     mediaTracker: tracker,
     primary,
     alt,

@@ -34,11 +34,11 @@ export class ReportService extends Service {
   }
 
   registerAsset(asset: ResolvedAsset, primitive?: PrimitiveDefinition): () => Promise<void> {
-    const assetKey = Symbol(asset.manifest.name);
+    const assetKey = Symbol(asset.id);
     const primKey = primitive === undefined ? undefined : Symbol(primitive.name);
-    const tier4Asset: ResolvedAsset = { ...asset, tier: 4 };
+    const tier3Asset: ResolvedAsset = { ...asset, tier: 3 };
     return this.ctx.effect(() => {
-      this.assets.set(assetKey, tier4Asset);
+      this.assets.set(assetKey, tier3Asset);
       if (primKey !== undefined && primitive !== undefined) {
         this.primitives.set(primKey, primitive);
       }

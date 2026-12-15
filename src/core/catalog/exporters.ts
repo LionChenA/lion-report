@@ -1,7 +1,7 @@
-import { z } from "zod";
 import type { JSONSchema } from "zod/v4/core";
 import { LionReportError } from "../errors.ts";
 import type { PrimitiveDefinition, PrimitiveKind, ReportCatalog, SlotRule } from "../types.ts";
+import { resolvePrimitiveJsonSchema } from "./validator.ts";
 
 type SchemaNode = JSONSchema.JSONSchema;
 
@@ -47,6 +47,7 @@ function requiredNames(schema: SchemaNode): ReadonlySet<string> {
 
 function typeWord(schema: SchemaNode | boolean): string {
   if (typeof schema === "boolean") return schema ? "any" : "never";
+  if (schema.const !== undefined) return JSON.stringify(schema.const);
   if (Array.isArray(schema.enum)) return schema.enum.map((v) => JSON.stringify(v)).join("|");
   if (Array.isArray(schema.anyOf)) return schema.anyOf.map(typeWord).join("|");
   if (schema.type === "array") {
@@ -84,10 +85,11 @@ export function formatCatalogPrompt(
   const lines: string[] = [...PROMPT_RULES];
   for (const def of resolve(catalog, filterName)) {
     const example = (def.example ?? `<${def.name} />`).split("\n").map((l) => `  ${l}`);
+    const schema = resolvePrimitiveJsonSchema(def) as SchemaNode;
     lines.push(
       "",
       `### ${def.name} — ${def.description}`,
-      `- Props: ${signature(z.toJSONSchema(def.propsSchema, { io: "input" }))}`,
+      `- Props: ${signature(schema)}`,
       `- Slot: \`${def.slots}\` — ${SLOT_RULES[def.slots]}`,
       "- Example:",
       "",
@@ -124,7 +126,7 @@ export function exportCatalogJsonSchema(
       description: def.description,
       slots: def.slots,
       tokens: [...def.tokens],
-      props: z.toJSONSchema(def.propsSchema, { io: "input" }),
+      props: resolvePrimitiveJsonSchema(def) as SchemaNode,
     };
   }
   return { $schema: JSON_SCHEMA_DIALECT, catalogVersion: CATALOG_VERSION, primitives };

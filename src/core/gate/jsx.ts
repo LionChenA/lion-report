@@ -1,9 +1,10 @@
+import { validatePrimitiveProps } from "../catalog/validator.ts";
+import type { PrimitiveDefinition } from "../types.ts";
 import { diag, L3_TAGS } from "./ast.ts";
 import type { GateContext, MdNode } from "./ast.ts";
 import { scanAllowlistAttrs, scanForeignAttrs, scanPrimitiveAttrs } from "./attrs.ts";
-import type { PrimitiveDefinition } from "../types.ts";
 
-const BADGE_BLOCK_CHILD_TYPES: ReadonlySet<string> = new Set([
+const INLINE_TEXT_BLOCKED_CHILD_TYPES: ReadonlySet<string> = new Set([
   "mdxJsxFlowElement",
   "mdxJsxTextElement",
   "html",
@@ -16,6 +17,7 @@ const BADGE_BLOCK_CHILD_TYPES: ReadonlySet<string> = new Set([
   "thematicBreak",
   "mdxjsEsm",
   "mdxFlowExpression",
+  "math",
 ]);
 
 export function visitElement(
@@ -43,7 +45,7 @@ export function visitElement(
         element,
         {
           tag: name,
-          hint: "Register custom components via defineReportPrimitive() and createReportCatalog(); there is no strict:false fallback.",
+          hint: "Register custom components via .lion-report/components/, plugin assets, or defineReportPrimitive(); there is no strict:false fallback.",
         },
       ),
     );
@@ -96,17 +98,15 @@ function visitPrimitive(
 
   if (definition.name === "Figure") collectFigureMedia(element, scan.extracted, ctx);
 
-  const parsed = definition.propsSchema.safeParse(Object.fromEntries(scan.extracted));
-  if (!parsed.success) {
-    for (const issue of parsed.error.issues) {
-      const firstProp = issue.path.length > 0 ? String(issue.path[0]) : undefined;
-      if (firstProp !== undefined && scan.failedProps.has(firstProp)) continue;
-      const path = issue.path.map(String).join(".") || "props";
+  const validation = validatePrimitiveProps(definition, Object.fromEntries(scan.extracted));
+  if (!validation.ok) {
+    for (const issue of validation.issues) {
+      if (issue.propName !== undefined && scan.failedProps.has(issue.propName)) continue;
       ctx.diagnostics.push(
         diag(
           "error",
           "schema-violation",
-          `<${definition.name}> props: ${path}: ${issue.message}`,
+          `<${definition.name}> props: ${issue.path}: ${issue.message}`,
           element,
           { tag: definition.name },
         ),
@@ -160,14 +160,14 @@ function checkSlots(element: MdNode, definition: PrimitiveDefinition, ctx: GateC
     );
     return;
   }
-  if (name === "Badge") {
-    const blocked = children.find((child) => BADGE_BLOCK_CHILD_TYPES.has(child.type));
+  if (definition.slots === "inline-text") {
+    const blocked = children.find((child) => INLINE_TEXT_BLOCKED_CHILD_TYPES.has(child.type));
     if (blocked !== undefined) {
       ctx.diagnostics.push(
         diag(
           "error",
           "slot-constraint-violation",
-          `<Badge> allows inline text only; found block or nested element "${blocked.type}".`,
+          `<${name}> allows inline text only; found block or nested element "${blocked.type}".`,
           element,
           { tag: name },
         ),

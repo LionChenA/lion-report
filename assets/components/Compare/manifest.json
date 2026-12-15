@@ -1,8 +1,29 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/compare",
   "kind": "component",
-  "schemaVersion": 1,
-  "name": "Compare",
   "version": "0.1.0",
-  "description": "GFM comparison table wrapper with safe horizontal scroll, caption, compact mode, and column highlight.",
-  "entry": "Compare.astro"
+  "description": "GFM table block with optional caption, column highlight, and progressive sorting.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "Compare",
+  "componentKind": "block",
+  "slots": "gfm-table",
+  "tokens": [
+    "colors.card",
+    "colors.foreground",
+    "colors.muted",
+    "colors.muted-foreground",
+    "colors.border",
+    "colors.primary",
+    "colors.accent",
+    "rounded.md",
+    "spacing.sm",
+    "spacing.md"
+  ],
+  "behaviors": ["sort-table"]
 }

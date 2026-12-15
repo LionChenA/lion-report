@@ -6,6 +6,7 @@ import {
   defineReportPrimitive,
   exportCatalogJsonSchema,
   formatCatalogPrompt,
+  validatePrimitiveProps,
 } from "../../src/core/catalog/index.ts";
 import { LionReportError } from "../../src/core/errors.ts";
 import type { PrimitiveDefinition } from "../../src/core/types.ts";
@@ -40,10 +41,35 @@ function thrownBy(run: () => unknown): LionReportError {
 }
 
 describe("defineReportPrimitive", () => {
-  it("freezes the definition and its token list", () => {
+  it("freezes the definition, populates Draft 2020-12 jsonSchema, and supports pure JSON Schema definitions", () => {
     const frozen = defineReportPrimitive(makeDef("Probe", ["colors.card"]));
     expect(Object.isFrozen(frozen)).toBe(true);
     expect(Object.isFrozen(frozen.tokens)).toBe(true);
+    expect(frozen.jsonSchema).toBeDefined();
+
+    const jsonOnly = defineReportPrimitive({
+      name: "MetricBox",
+      id: "@acme/metric-box",
+      kind: "block",
+      description: "Pure JSON Schema primitive",
+      jsonSchema: {
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        additionalProperties: false,
+        required: ["label"],
+        properties: {
+          label: { type: "string", minLength: 1 },
+          tone: { type: "string", enum: ["neutral", "info"], default: "neutral" },
+        },
+      },
+      slots: "none",
+      tokens: ["colors.card"],
+    });
+    expect(validatePrimitiveProps(jsonOnly, { label: "Latency" })).toEqual({
+      ok: true,
+      data: { label: "Latency", tone: "neutral" },
+    });
+    expect(validatePrimitiveProps(jsonOnly, { label: "" }).ok).toBe(false);
   });
 
   it.each(["callout", "1Bad", "Bad-Name", "Bad_Name", ""])("rejects name %s", (name) => {
@@ -66,8 +92,8 @@ describe("defineReportPrimitive", () => {
   );
 });
 
-describe("built-in schemas", () => {
-  it("registers exactly the 7 S-01 primitives with contract kinds and slots", () => {
+describe("isomorphic built-in Ajv2020 schemas", () => {
+  it("loads all 7 built-in primitives from assets/components/* with hostTag, templateLiquid, and styleCss", () => {
     expect([...catalog.primitives.keys()]).toEqual([
       "Callout",
       "KpiGrid",
@@ -78,23 +104,30 @@ describe("built-in schemas", () => {
       "Badge",
     ]);
     expect(def("Callout").kind).toBe("block");
+    expect(def("Callout").hostTag).toBe("lr-callout");
+    expect(def("KpiGrid").hostTag).toBe("lr-kpi-grid");
     expect(def("Badge").kind).toBe("inline");
+    expect(def("Badge").hostTag).toBe("lr-badge");
     expect(def("Callout").slots).toBe("markdown");
     expect(def("KpiGrid").slots).toBe("none");
     expect(def("Compare").slots).toBe("gfm-table");
+    expect(def("Compare").behaviors).toEqual(["sort-table"]);
     expect(def("Badge").slots).toBe("inline-text");
+    for (const item of catalog.list()) {
+      expect((item.templateLiquid ?? "").length).toBeGreaterThan(0);
+      expect((item.styleCss ?? "").length).toBeGreaterThan(0);
+    }
   });
 
   it.each([
     ["Callout", {}, { tone: "info" }],
-    ["Compare", {}, { compact: false }],
+    ["Compare", {}, { compact: false, sortable: false }],
     ["Decision", { title: "T" }, { title: "T", status: "approved" }],
     ["Figure", { src: "s", alt: "a" }, { src: "s", alt: "a", width: "prose" }],
     ["Badge", {}, { tone: "neutral" }],
-  ])("applies documented defaults for %s", (name, props, expected) => {
-    const result = def(name).propsSchema.safeParse(props);
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data).toEqual(expected);
+  ])("applies documented Ajv2020 defaults for %s", (name, props, expected) => {
+    const result = validatePrimitiveProps(def(name), props);
+    expect(result).toEqual({ ok: true, data: expected });
   });
 
   it.each([
@@ -104,13 +137,13 @@ describe("built-in schemas", () => {
       { columns: 3, items: [{ label: "l", value: "v", delta: "d", tone: "success", note: "n" }] },
     ],
     ["KpiGrid", { items: [{ label: "l", value: "v" }] }],
-    ["Compare", { caption: "C", highlight: 2, compact: true }],
+    ["Compare", { caption: "C", highlight: 2, compact: true, sortable: true }],
     ["Timeline", { items: [{ date: "2026-12-01", title: "t", status: "done", detail: "d" }] }],
     ["Decision", { title: "T", status: "rejected", date: "d", owner: "o" }],
     ["Figure", { src: "s", alt: "a", caption: "c", source: "src", width: "full" }],
     ["Badge", { tone: "danger" }],
   ])("accepts valid props for %s", (name, props) => {
-    expect(def(name).propsSchema.safeParse(props).success).toBe(true);
+    expect(validatePrimitiveProps(def(name), props).ok).toBe(true);
   });
 
   it.each([
@@ -134,7 +167,7 @@ describe("built-in schemas", () => {
     ["Figure", { src: "", alt: "a" }],
     ["Badge", { tone: "up" }],
   ])("rejects invalid props for %s", (name, props) => {
-    expect(def(name).propsSchema.safeParse(props).success).toBe(false);
+    expect(validatePrimitiveProps(def(name), props).ok).toBe(false);
   });
 });
 

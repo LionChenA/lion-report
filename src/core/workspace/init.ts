@@ -1,7 +1,10 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { lookupAssetByRef, resolveAssetCatalog } from "../assets/index.ts";
 import { errnoStyleCode } from "../build/fs-utils.ts";
+import { loadUserCliPrefs } from "../config/loader.ts";
 import { LionReportError } from "../errors.ts";
+import { DEFAULT_REPORT_LANG, canonicalizeBcp47 } from "../i18n/index.ts";
 import { buildProjectShowcaseBundle, materializeShowcaseFiles } from "../showcase/index.ts";
 import type { ReportLang } from "../types.ts";
 
@@ -44,12 +47,13 @@ async function fileExists(path: string): Promise<boolean> {
   }
 }
 
-function sampleReportMdx(template: InitTemplateName, lang: ReportLang): string {
-  if (lang === "en") {
+function sampleReportMdx(template: string, lang: ReportLang): string {
+  const isZh = lang === "zh" || lang.startsWith("zh-");
+  if (!isZh) {
     return `---
 title: "Sample Report"
 subtitle: "Scaffolded by lion-report init"
-lang: en
+lang: ${lang}
 template: ${template}
 summary: "Minimal valid report exercising Frontmatter, Callout, and KpiGrid primitives."
 ---
@@ -62,14 +66,14 @@ summary: "Minimal valid report exercising Frontmatter, Callout, and KpiGrid prim
 
 ## Next Steps
 
-- Open \`lion-report dev report.mdx\` and use the bottom Astro Dev Toolbar to toggle between your report and the Master Guide.
+- Open \`lion-report dev report.mdx\` and use the Dev Workbench to toggle between your report and the Master Guide.
 - Customize theme and template settings in \`.lion-report/config.json\`.
 `;
   }
   return `---
 title: "示例报告"
 subtitle: "由 lion-report init 生成"
-lang: zh
+lang: ${lang}
 template: ${template}
 summary: "包含 Frontmatter、Callout 与 KpiGrid 原语的最小可用报告示例。"
 ---
@@ -82,7 +86,7 @@ summary: "包含 Frontmatter、Callout 与 KpiGrid 原语的最小可用报告�
 
 ## 下一步
 
-- 运行 \`lion-report dev report.mdx\`，通过页面底部 Astro Dev Toolbar 随时切换主题、模板、双语及「当前报告 ↔ 全量母版指南」。
+- 运行 \`lion-report dev report.mdx\`，通过页面底部 Dev Workbench 随时切换主题、模板、语言及「当前报告 ↔ 全量母版指南」。
 - 在 \`.lion-report/config.json\` 中调整默认主题与模板。
 `;
 }
@@ -91,8 +95,14 @@ export async function initReportWorkspace(
   options: InitReportWorkspaceOptions = {},
 ): Promise<InitReportWorkspaceResult> {
   const targetDir = resolve(options.targetDir ?? process.cwd());
-  const template: InitTemplateName = options.template ?? "brief";
-  const lang: ReportLang = options.lang ?? "zh";
+  const userPrefs =
+    options.userConfigDir !== undefined ? await loadUserCliPrefs(options.userConfigDir) : undefined;
+  const template: InitTemplateName =
+    options.template ?? (userPrefs?.init?.template === "research" ? "research" : "brief");
+  const lang: ReportLang = canonicalizeBcp47(
+    options.lang ?? userPrefs?.init?.lang ?? DEFAULT_REPORT_LANG,
+  );
+  const theme = userPrefs?.init?.theme ?? "editorial";
   const force = options.force ?? false;
 
   const reportPath = join(targetDir, "report.mdx");
@@ -116,17 +126,42 @@ export async function initReportWorkspace(
     }
   }
 
+  let initialMdx = sampleReportMdx(template, lang);
+  if (!(lang === "zh" || lang.startsWith("zh-"))) {
+    try {
+      const assets = await resolveAssetCatalog({
+        projectRoot: targetDir,
+        builtinAssetsDir: options.builtinAssetsDir,
+      });
+      const tplAsset = lookupAssetByRef(assets.templates, template, "template");
+      if (tplAsset !== undefined && tplAsset.files.includes("starter.mdx")) {
+        const rawStarter = await readFile(join(tplAsset.dirPath, "starter.mdx"), "utf8");
+        initialMdx =
+          lang === "en" ? rawStarter : rawStarter.replace(/^lang:\s*en\s*$/m, `lang: ${lang}`);
+      }
+    } catch {
+      // Fall back cleanly to built-in sample MDX when custom builtinAssetsDir lacks starter.mdx.
+    }
+  }
+
   await mkdir(configDir, { recursive: true });
-  await writeFile(reportPath, sampleReportMdx(template, lang), "utf8");
-  const configJson = `${JSON.stringify({ defaults: { lang, template, theme: "editorial" } }, null, 2)}\n`;
+  await writeFile(reportPath, initialMdx, "utf8");
+  const configJson = `${JSON.stringify(
+    {
+      schemaVersion: "0.1",
+      root: true,
+      defaults: { lang, template, theme },
+    },
+    null,
+    2,
+  )}\n`;
   await writeFile(configPath, configJson, "utf8");
 
   const showcaseBundle = await buildProjectShowcaseBundle({
     projectRoot: targetDir,
-    userConfigDir: options.userConfigDir,
     builtinAssetsDir: options.builtinAssetsDir,
     template,
-    theme: "editorial",
+    theme,
   });
   const guidePaths = await materializeShowcaseFiles(configDir, showcaseBundle);
 

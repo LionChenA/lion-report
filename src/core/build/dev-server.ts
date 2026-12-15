@@ -80,7 +80,7 @@ export async function startDevServer(
       productLabel: resolvedProductEntry === undefined ? undefined : basename(resolvedProductEntry),
       theme: options.theme,
       template: options.template,
-      lang: options.lang ?? "zh",
+      lang: options.lang === "en" ? "en" : "zh",
       bilingual: resolvedProductEntry === undefined || resolvedProductAlt !== undefined,
       mode: "auto",
     },
@@ -129,7 +129,10 @@ export async function startDevServer(
       join(workDir, "alt.mdx"),
       result.alt?.source ?? "Alternative document placeholder.\n",
     );
-    themeDesignPath = result.themeAsset?.entryPath;
+    themeDesignPath =
+      result.themeAsset === undefined
+        ? undefined
+        : (result.themeAsset.directDesignMdPath ?? join(result.themeAsset.dirPath, "DESIGN.md"));
     snapshot.state.theme ??= result.theme;
     snapshot.state.template ??= result.template;
     snapshot.state.bilingual = result.context.bilingual;

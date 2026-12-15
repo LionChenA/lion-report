@@ -1,0 +1,4 @@
+<aside class="lr-callout" data-tone="{{ tone | default: 'info' }}">
+  {% if title %}<p class="lr-callout-title">{{ title }}</p>{% endif %}
+  <div class="lr-callout-body">{% slot %}</div>
+</aside>

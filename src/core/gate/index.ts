@@ -1,15 +1,23 @@
-import { diag, parseBody } from "./ast.ts";
-import type { GateContext, MediaRef, MdNode } from "./ast.ts";
-import { visitElement } from "./jsx.ts";
-import { visitHtmlNode } from "./html.ts";
+import type { SyntaxExtension } from "../plugins/types.ts";
 import type { Diagnostic, ReportCatalog } from "../types.ts";
+import { diag, tryParseBody } from "./ast.ts";
+import type { GateContext, MdNode, MediaRef } from "./ast.ts";
+import { visitHtmlNode } from "./html.ts";
+import { visitElement } from "./jsx.ts";
 
-export type { MediaRef } from "./ast.ts";
+export type { MdAttr, MdAttrValue, MdNode, MdPoint, MediaRef, ParseBodyOptions } from "./ast.ts";
+export { L3_TAGS, parseBody, stripFrontmatter, tryParseBody } from "./ast.ts";
+export { extractAttrValue, type JsonValue, type PropExtraction } from "./estree.ts";
+
+export interface RunGateOptions {
+  readonly syntaxExtensions?: readonly SyntaxExtension[] | undefined;
+}
 
 export interface GateResult {
   readonly ok: boolean;
   readonly diagnostics: readonly Diagnostic[];
   readonly mediaRefs: readonly MediaRef[];
+  readonly ast?: MdNode | undefined;
 }
 
 function walk(node: MdNode, ctx: GateContext, insideBlockPrimitive: boolean): void {
@@ -80,13 +88,25 @@ function walk(node: MdNode, ctx: GateContext, insideBlockPrimitive: boolean): vo
 }
 
 /** Safe MDX AST hard gate (S-01): parse-only, zero user-JS execution, unist-positioned diagnostics. */
-export function runGate(source: string, catalog: ReportCatalog): GateResult {
-  const root = parseBody(source);
+export function runGate(
+  source: string,
+  catalog: ReportCatalog,
+  options?: RunGateOptions,
+): GateResult {
+  const parsed = tryParseBody(source, { syntaxExtensions: options?.syntaxExtensions });
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      diagnostics: [parsed.diagnostic],
+      mediaRefs: [],
+    };
+  }
   const ctx: GateContext = { catalog, diagnostics: [], media: [] };
-  walk(root, ctx, false);
+  walk(parsed.root, ctx, false);
   return {
     ok: !ctx.diagnostics.some((d) => d.severity === "error"),
     diagnostics: ctx.diagnostics,
     mediaRefs: ctx.media,
+    ast: parsed.root,
   };
 }

@@ -2,9 +2,15 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { computeAssetDirectoryHash } from "../../src/core/assets/lock-state.ts";
 import { AssetManifestSchema, parseAssetManifest } from "../../src/core/assets/manifest.ts";
-import { resolveAssetCatalog } from "../../src/core/assets/resolver.ts";
+import {
+  lookupAssetByRef,
+  resolveAssetCatalog,
+  verifyTemplateRequiredComponents,
+} from "../../src/core/assets/resolver.ts";
 import { LionReportError } from "../../src/core/errors.ts";
+import type { ExitCode } from "../../src/core/types.ts";
 
 let root: string;
 
@@ -12,80 +18,145 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "lr-assets-"));
 });
 
-async function writeManifestAt(assetDir: string, manifest: Record<string, unknown>): Promise<void> {
-  await mkdir(assetDir, { recursive: true });
-  await writeFile(join(assetDir, "manifest.json"), JSON.stringify(manifest));
+const ENGINES = { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" } as const;
+
+function themeManifest(id: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    schemaVersion: "0.1",
+    id,
+    kind: "theme",
+    version: "0.1.0",
+    description: "Theme fixture",
+    license: "MIT",
+    author: "test",
+    engines: ENGINES,
+    ...extra,
+  };
 }
 
-async function expectCatalogError(
+function templateManifest(
+  id: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    schemaVersion: "0.1",
+    id,
+    kind: "template",
+    version: "0.1.0",
+    description: "Template fixture",
+    license: "MIT",
+    author: "test",
+    engines: ENGINES,
+    defaultToc: true,
+    ...extra,
+  };
+}
+
+function componentManifest(
+  id: string,
+  tagName: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    schemaVersion: "0.1",
+    id,
+    kind: "component",
+    tagName,
+    version: "0.1.0",
+    description: "Component fixture",
+    license: "MIT",
+    author: "test",
+    engines: ENGINES,
+    componentKind: "block",
+    slots: "markdown",
+    tokens: ["colors.card"],
+    ...extra,
+  };
+}
+
+async function writeThemeDir(
+  dir: string,
+  id: string,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "manifest.json"), JSON.stringify(themeManifest(id, extra)));
+  await writeFile(join(dir, "DESIGN.md"), "---\nname: Test\n---\n");
+}
+
+async function writeTemplateDir(
+  dir: string,
+  id: string,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "manifest.json"), JSON.stringify(templateManifest(id, extra)));
+  await writeFile(join(dir, "layout.liquid"), "<main>{% region content %}</main>\n");
+  await writeFile(join(dir, "style.css"), ".tpl { color: var(--color-foreground); }\n");
+}
+
+async function writeComponentDir(
+  dir: string,
+  id: string,
+  tagName: string,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  await mkdir(dir, { recursive: true });
+  await writeFile(
+    join(dir, "manifest.json"),
+    JSON.stringify(componentManifest(id, tagName, extra)),
+  );
+  await writeFile(
+    join(dir, "schema.json"),
+    JSON.stringify({
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    }),
+  );
+  await writeFile(join(dir, "template.liquid"), "<div>{% slot %}</div>\n");
+}
+
+async function expectAssetError(
   run: () => Promise<unknown> | unknown,
   code: string,
+  exitCode: ExitCode = 1,
 ): Promise<void> {
   try {
     await run();
   } catch (error) {
     if (!(error instanceof LionReportError)) throw error;
     expect(error.code).toBe(code);
-    expect(error.exitCode).toBe(1);
+    expect(error.exitCode).toBe(exitCode);
     return;
   }
   expect.fail(`expected LionReportError ${code}`);
 }
 
-const BRIEF_MANIFEST = {
-  kind: "template",
-  schemaVersion: 1,
-  name: "brief",
-  version: "2.0.0",
-  description: "d",
-  entry: "layout.html",
-  defaultToc: true,
-};
-
-function themeManifest(name: string, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  return {
-    kind: "theme",
-    schemaVersion: 1,
-    name,
-    version: "1.2.3",
-    description: "d",
-    entry: "theme.css",
-    ...extra,
-  };
-}
-
-function componentManifest(
-  name: string,
-  extra: Record<string, unknown> = {},
-): Record<string, unknown> {
-  return {
-    kind: "component",
-    schemaVersion: 1,
-    name,
-    version: "1.0.0",
-    description: "d",
-    entry: "index.js",
-    ...extra,
-  };
-}
-
-describe("asset manifest schema", () => {
+describe("manifest 0.1 schema", () => {
   it("accepts valid theme, template, and component manifests", () => {
-    expect(AssetManifestSchema.safeParse(themeManifest("editorial")).success).toBe(true);
-    expect(AssetManifestSchema.safeParse(BRIEF_MANIFEST).success).toBe(true);
-    expect(AssetManifestSchema.safeParse(componentManifest("Table")).success).toBe(true);
+    expect(AssetManifestSchema.safeParse(themeManifest("@lion-report/editorial")).success).toBe(
+      true,
+    );
+    expect(AssetManifestSchema.safeParse(templateManifest("@lion-report/brief")).success).toBe(
+      true,
+    );
+    expect(
+      AssetManifestSchema.safeParse(componentManifest("@acme/stat-card", "StatCard")).success,
+    ).toBe(true);
   });
 
-  it("rejects malformed manifests", () => {
+  it("rejects legacy schemaVersion 1, unscoped IDs, non-Pascal tagName, bad tokens, and unknown keys", () => {
     const bad: readonly [string, Record<string, unknown>][] = [
-      ["bad semver", themeManifest("x", { version: "1.0" })],
-      ["absolute entry", themeManifest("x", { entry: "/abs.css" })],
-      ["parent escape", themeManifest("x", { entry: "../escape.css" })],
-      ["bad extraCss", themeManifest("x", { extraCss: "\\unc.css" })],
-      ["missing defaultToc", { ...themeManifest("x"), kind: "template" }],
-      ["non-pascal component", componentManifest("table-primitive")],
-      ["unknown key", themeManifest("x", { rogue: 1 })],
-      ["wrong schemaVersion", themeManifest("x", { schemaVersion: 2 })],
+      ["unscoped id", themeManifest("editorial")],
+      ["bad semver", themeManifest("@a/b", { version: "1.0" })],
+      ["missing defaultToc", { ...themeManifest("@a/b"), kind: "template" }],
+      ["non-pascal tagName", componentManifest("@a/b", "table-primitive")],
+      ["bad token prefix", componentManifest("@a/b", "Table", { tokens: ["shadows.lg"] })],
+      ["unknown behavior", componentManifest("@a/b", "Table", { behaviors: ["run-js"] })],
+      ["unknown key", themeManifest("@a/b", { rogue: 1 })],
+      ["wrong schemaVersion", themeManifest("@a/b", { schemaVersion: 1 })],
     ];
     for (const [label, manifest] of bad) {
       expect(AssetManifestSchema.safeParse(manifest).success, label).toBe(false);
@@ -94,140 +165,191 @@ describe("asset manifest schema", () => {
 
   it("parseAssetManifest wraps failures as asset-manifest-invalid (exit 1)", async () => {
     expect(() => parseAssetManifest("{ broken")).toThrowError(LionReportError);
-    await expectCatalogError(
-      () => parseAssetManifest(JSON.stringify(themeManifest("x", { version: "0.0" })), "m.json"),
+    await expectAssetError(
+      () => parseAssetManifest(JSON.stringify(themeManifest("@a/b", { version: "0.0" })), "m.json"),
       "asset-manifest-invalid",
     );
   });
 });
 
-describe("resolveAssetCatalog (5 tiers)", () => {
-  it("overrides lower tiers and reports tier numbers", async () => {
+describe("resolveAssetCatalog (4 hermetic tiers + @scope/name + lock.json provenance)", () => {
+  it("resolves 4 tiers (1 CLI > 2 .lion-report > 3 plugin > 4 builtin), scans 2-level @scope/name, and ignores .DS_Store", async () => {
     const projectRoot = join(root, "proj");
-    const userRoot = join(root, "user");
     const pluginRoot = join(root, "plugin");
     const builtinRoot = join(root, "builtin");
     const cliThemeDir = join(root, "cli-theme");
-    await writeManifestAt(join(builtinRoot, "themes", "editorial"), themeManifest("editorial"));
-    await writeManifestAt(join(builtinRoot, "components", "Table"), componentManifest("Table"));
-    await writeManifestAt(
-      join(userRoot, "themes", "editorial"),
-      themeManifest("editorial", { extraCss: "extra.css" }),
+
+    await writeThemeDir(join(builtinRoot, "themes", "editorial"), "@lion-report/editorial");
+    await writeComponentDir(
+      join(builtinRoot, "components", "TableCard"),
+      "@lion-report/table-card",
+      "TableCard",
     );
-    await writeManifestAt(join(pluginRoot, "templates", "brief"), BRIEF_MANIFEST);
-    await writeManifestAt(
-      join(projectRoot, ".lion-report", "themes", "brand"),
-      themeManifest("brand"),
+    await writeTemplateDir(join(pluginRoot, "templates", "@acme", "brief"), "@acme/brief");
+    await writeThemeDir(
+      join(projectRoot, ".lion-report", "themes", "@acme", "brand"),
+      "@acme/brand",
     );
-    await writeManifestAt(cliThemeDir, themeManifest("brand"));
+    await writeFile(join(projectRoot, ".lion-report", "themes", ".DS_Store"), "os-junk");
+    await writeFile(
+      join(projectRoot, ".lion-report", "themes", "@acme", "brand", ".DS_Store"),
+      "os-junk",
+    );
+    await writeThemeDir(cliThemeDir, "@acme/brand", { version: "0.2.0" });
+
     const catalog = await resolveAssetCatalog({
       cliThemePath: cliThemeDir,
       projectRoot,
-      userConfigDir: userRoot,
       pluginAssetsDir: pluginRoot,
       builtinAssetsDir: builtinRoot,
     });
-    expect(catalog.themes.get("editorial")?.tier).toBe(3);
-    expect(catalog.themes.get("editorial")?.extraCssPath).toBe(
-      join(userRoot, "themes", "editorial", "extra.css"),
-    );
-    const brand = catalog.themes.get("brand");
-    expect(brand?.tier).toBe(1);
-    expect(brand?.entryPath).toBe(join(cliThemeDir, "theme.css"));
-    const brief = catalog.templates.get("brief");
-    expect(brief?.tier).toBe(4);
-    expect(brief?.manifest.defaultToc).toBe(true);
-    const table = catalog.components.get("Table");
-    expect(table?.tier).toBe(5);
-    expect(table?.entryPath).toBe(join(builtinRoot, "components", "Table", "index.js"));
+
+    expect(catalog.themes.get("@lion-report/editorial")?.tier).toBe(4);
+    expect(catalog.themes.get("@lion-report/editorial")?.ownershipState).toBe("builtin");
+    expect(catalog.themes.get("@acme/brand")?.tier).toBe(1);
+    expect(catalog.themes.get("@acme/brand")?.manifest.version).toBe("0.2.0");
+    expect(catalog.templates.get("@acme/brief")?.tier).toBe(3);
+    expect(catalog.components.get("TableCard")?.tier).toBe(4);
   });
 
-  it("fails duplicate-asset on same-tier theme name collisions", async () => {
-    const userRoot = join(root, "user");
-    await writeManifestAt(join(userRoot, "themes", "one"), themeManifest("editorial"));
-    await writeManifestAt(join(userRoot, "themes", "two"), themeManifest("editorial"));
-    await expectCatalogError(
-      () => resolveAssetCatalog({ userConfigDir: userRoot, builtinAssetsDir: join(root, "none") }),
-      "duplicate-asset",
+  it("rejects disallowed .astro / .js / subdirectories inside asset directories", async () => {
+    const projectRoot = join(root, "proj-bad-file");
+    const compDir = join(projectRoot, ".lion-report", "components", "BadComp");
+    await writeComponentDir(compDir, "@acme/bad-comp", "BadComp");
+    await writeFile(join(compDir, "BadComp.astro"), "<div/>");
+    await expectAssetError(
+      () => resolveAssetCatalog({ projectRoot, builtinAssetsDir: join(root, "none") }),
+      "disallowed-asset-file",
+      1,
     );
   });
 
-  it("fails duplicate-primitive on same-tier component name collisions", async () => {
-    const projectRoot = join(root, "proj");
-    await writeManifestAt(
-      join(projectRoot, ".lion-report", "components", "a"),
-      componentManifest("Table"),
+  it("disambiguates short names across tiers and throws ambiguous-asset-name (exit 2) on same-tier collision", async () => {
+    const projectRoot = join(root, "proj-ambig");
+    await writeThemeDir(
+      join(projectRoot, ".lion-report", "themes", "@alpha", "paper"),
+      "@alpha/paper",
     );
-    await writeManifestAt(
-      join(projectRoot, ".lion-report", "components", "b"),
-      componentManifest("Table"),
+    await writeThemeDir(
+      join(projectRoot, ".lion-report", "themes", "@beta", "paper"),
+      "@beta/paper",
     );
-    await expectCatalogError(
+    const catalog = await resolveAssetCatalog({
+      projectRoot,
+      builtinAssetsDir: join(root, "none"),
+    });
+    expect(lookupAssetByRef(catalog.themes, "@alpha/paper", "theme")?.id).toBe("@alpha/paper");
+    await expectAssetError(
+      () => lookupAssetByRef(catalog.themes, "paper", "theme"),
+      "ambiguous-asset-name",
+      2,
+    );
+  });
+
+  it("verifies template requires.components and throws asset-dependency-missing (exit 2)", async () => {
+    const projectRoot = join(root, "proj-req");
+    await writeTemplateDir(join(projectRoot, ".lion-report", "templates", "deck"), "@acme/deck", {
+      requires: { components: ["@acme/missing-card"] },
+    });
+    const catalog = await resolveAssetCatalog({
+      projectRoot,
+      builtinAssetsDir: join(root, "none"),
+    });
+    const tpl = catalog.templates.get("@acme/deck");
+    if (tpl === undefined) throw new Error("expected @acme/deck");
+    await expectAssetError(
+      () => verifyTemplateRequiredComponents(tpl, catalog.componentsById),
+      "asset-dependency-missing",
+      2,
+    );
+  });
+
+  it("enforces same-tier duplicate-primitive (even across scopes sharing tagName) and cross-tier override:true", async () => {
+    const projectRoot = join(root, "proj-dup");
+    await writeComponentDir(
+      join(projectRoot, ".lion-report", "components", "@alpha", "card"),
+      "@alpha/card",
+      "SharedCard",
+    );
+    await writeComponentDir(
+      join(projectRoot, ".lion-report", "components", "@beta", "card"),
+      "@beta/card",
+      "SharedCard",
+    );
+    await expectAssetError(
       () => resolveAssetCatalog({ projectRoot, builtinAssetsDir: join(root, "none") }),
       "duplicate-primitive",
+      1,
     );
-  });
 
-  it("requires override:true for cross-tier component overrides", async () => {
-    const projectRoot = join(root, "proj");
-    const builtinRoot = join(root, "builtin");
-    const projectComponent = join(projectRoot, ".lion-report", "components", "Table");
-    await writeManifestAt(join(builtinRoot, "components", "Table"), componentManifest("Table"));
-    await writeManifestAt(projectComponent, componentManifest("Table"));
-    await expectCatalogError(
-      () => resolveAssetCatalog({ projectRoot, builtinAssetsDir: builtinRoot }),
+    const overrideRoot = join(root, "proj-override");
+    await writeComponentDir(
+      join(overrideRoot, ".lion-report", "components", "Callout"),
+      "@acme/callout",
+      "Callout",
+    );
+    await expectAssetError(
+      () =>
+        resolveAssetCatalog({ projectRoot: overrideRoot, builtinAssetsDir: join(root, "none") }),
       "component-override-forbidden",
+      1,
     );
-    await writeManifestAt(projectComponent, componentManifest("Table", { override: true }));
-    const catalog = await resolveAssetCatalog({ projectRoot, builtinAssetsDir: builtinRoot });
-    expect(catalog.components.get("Table")?.tier).toBe(2);
-  });
 
-  it("returns empty catalogs when no tier directories exist", async () => {
-    const catalog = await resolveAssetCatalog({
-      projectRoot: join(root, "none"),
-      userConfigDir: join(root, "none2"),
-      builtinAssetsDir: join(root, "none3"),
-    });
-    expect(catalog.themes.size).toBe(0);
-    expect(catalog.templates.size).toBe(0);
-    expect(catalog.components.size).toBe(0);
-  });
-
-  it("supports direct DESIGN.md cliThemePath, programmatic pluginAssets, and built-in Callout override protection", async () => {
-    const directDesignMd = join(root, "custom-DESIGN.md");
-    await writeFile(directDesignMd, "---\nname: Custom\n---\n", "utf8");
-    const projectRoot = join(root, "proj-override");
-    await writeManifestAt(
-      join(projectRoot, ".lion-report", "components", "Callout"),
-      componentManifest("Callout"),
+    await writeComponentDir(
+      join(overrideRoot, ".lion-report", "components", "Callout"),
+      "@acme/callout",
+      "Callout",
+      { override: true },
     );
-    await expectCatalogError(
-      () => resolveAssetCatalog({ projectRoot, builtinAssetsDir: join(root, "none") }),
-      "component-override-forbidden",
-    );
-    const catalog = await resolveAssetCatalog({
-      cliThemePath: directDesignMd,
-      projectRoot: join(root, "clean"),
-      userConfigDir: join(root, "clean-user"),
+    const okCatalog = await resolveAssetCatalog({
+      projectRoot: overrideRoot,
       builtinAssetsDir: join(root, "none"),
-      pluginAssets: [
-        {
-          manifest: {
-            kind: "theme",
-            schemaVersion: 1,
-            name: "plugin-nord",
-            version: "1.0.0",
-            description: "Nord",
-            entry: "DESIGN.md",
-          },
-          tier: 4,
-          dirPath: join(root, "plug"),
-          entryPath: join(root, "plug", "DESIGN.md"),
-        },
-      ],
     });
-    expect(catalog.themes.get("cli-design-md")?.entryPath).toBe(directDesignMd);
-    expect(catalog.themes.get("plugin-nord")?.tier).toBe(4);
+    expect(okCatalog.components.get("Callout")?.tier).toBe(2);
+  });
+
+  it("tracks synced vs customized vs local ownership states from .lion-report/lock.json", async () => {
+    const projectRoot = join(root, "proj-lock");
+    const syncedDir = join(projectRoot, ".lion-report", "themes", "@acme", "synced");
+    const customizedDir = join(projectRoot, ".lion-report", "themes", "@acme", "custom");
+    const localDir = join(projectRoot, ".lion-report", "themes", "local-only");
+
+    await writeThemeDir(syncedDir, "@acme/synced");
+    await writeThemeDir(customizedDir, "@acme/custom");
+    await writeThemeDir(localDir, "@local/only");
+
+    const syncedHash = computeAssetDirectoryHash(syncedDir).integrity;
+    const initialCustomHash = computeAssetDirectoryHash(customizedDir).integrity;
+    // Modify customized theme on disk after recording lockfile hash
+    await writeFile(join(customizedDir, "theme.css"), "/* local tweak */\n");
+
+    await writeFile(
+      join(projectRoot, ".lion-report", "lock.json"),
+      JSON.stringify({
+        schemaVersion: "0.1",
+        assets: {
+          "@acme/synced": {
+            kind: "theme",
+            version: "0.1.0",
+            source: "https://example.test/synced.json",
+            integrity: syncedHash,
+          },
+          "@acme/custom": {
+            kind: "theme",
+            version: "0.1.0",
+            source: "https://example.test/custom.json",
+            integrity: initialCustomHash,
+          },
+        },
+      }),
+    );
+
+    const catalog = await resolveAssetCatalog({
+      projectRoot,
+      builtinAssetsDir: join(root, "none"),
+    });
+    expect(catalog.themes.get("@acme/synced")?.ownershipState).toBe("synced");
+    expect(catalog.themes.get("@acme/custom")?.ownershipState).toBe("customized");
+    expect(catalog.themes.get("@local/only")?.ownershipState).toBe("local");
   });
 });

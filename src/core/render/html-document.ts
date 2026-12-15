@@ -45,6 +45,7 @@ export interface AssembleSingleFileHtmlOptions {
   readonly lang: string;
   readonly activeLang?: string | undefined;
   readonly bilingualLangPair?: readonly [string, string] | undefined;
+  readonly htmlDataAttrs?: Readonly<Record<string, string>> | undefined;
   readonly title: string;
   readonly assetsProvenance: string;
   readonly mergedCss: string;
@@ -70,6 +71,11 @@ export function assembleSingleFileHtml(options: AssembleSingleFileHtmlOptions): 
     htmlAttrs.push(
       `data-lr-langs="${escapeHtmlAttr(`${options.bilingualLangPair[0]},${options.bilingualLangPair[1]}`)}"`,
     );
+  }
+  if (options.htmlDataAttrs !== undefined) {
+    for (const [attrName, attrVal] of Object.entries(options.htmlDataAttrs)) {
+      htmlAttrs.push(`${attrName}="${escapeHtmlAttr(attrVal)}"`);
+    }
   }
 
   const scriptSection =

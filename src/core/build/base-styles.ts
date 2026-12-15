@@ -24,9 +24,6 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
 
 .lr-lang-pane { min-width: 0; }
 
-html[data-active-lang="zh"] [data-lang-pane="en"] { display: none; }
-html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
-
 .lr-prose { min-width: 0; }
 
 .lr-prose h2 {
@@ -119,6 +116,12 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
 
 .lr-prose mark { background: color-mix(in oklab, var(--color-accent) 24%, transparent); }
 
+.lr-math-display {
+  margin: var(--spacing-md) 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
 @media print {
   html[data-print-force-light="true"] { color-scheme: light; }
 
@@ -133,3 +136,13 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
   }
 }
 `.trimStart();
+
+/** Generates dynamic BCP-47 pane visibility selectors for any active language pair. */
+export function buildBilingualPaneCss(langs: readonly [string, string]): string {
+  const esc = (tag: string): string => tag.replaceAll('"', '\\"');
+  const [a, b] = langs;
+  return [
+    `html[data-active-lang="${esc(a)}"] .lr-lang-pane:not([data-lang-pane="${esc(a)}"]) { display: none; }`,
+    `html[data-active-lang="${esc(b)}"] .lr-lang-pane:not([data-lang-pane="${esc(b)}"]) { display: none; }`,
+  ].join("\n");
+}

@@ -1,5 +1,6 @@
 import { LionReportError } from "../errors.ts";
 import type { PrimitiveDefinition } from "../types.ts";
+import { compilePrimitiveValidator, resolvePrimitiveJsonSchema } from "./validator.ts";
 
 /** L1 token namespaces a primitive may bind (S-01); renderer-agnostic dot-paths. */
 const TOKEN_NAMESPACES: readonly string[] = ["colors.", "rounded.", "spacing.", "typography."];
@@ -10,7 +11,7 @@ function invalid(message: string, hint: string): LionReportError {
   return new LionReportError({ code: "invalid-primitive", exitCode: 2, message, hint });
 }
 
-/** Registers a primitive (S-01); throws LionReportError `invalid-primitive` (exitCode 2) on bad name/tokens. */
+/** Registers a primitive (S-01); throws LionReportError `invalid-primitive` (exitCode 2) on bad name/tokens/schema. */
 export function defineReportPrimitive(def: PrimitiveDefinition): PrimitiveDefinition {
   if (!NAME_PATTERN.test(def.name)) {
     throw invalid(
@@ -25,5 +26,11 @@ export function defineReportPrimitive(def: PrimitiveDefinition): PrimitiveDefini
       "Bind L1 design tokens only, e.g. colors.card, spacing.md.",
     );
   }
-  return Object.freeze({ ...def, tokens: Object.freeze([...def.tokens]) });
+  const jsonSchema = resolvePrimitiveJsonSchema(def);
+  compilePrimitiveValidator(jsonSchema, def.name, "invalid-primitive", 2);
+  return Object.freeze({
+    ...def,
+    jsonSchema,
+    tokens: Object.freeze([...def.tokens]),
+  });
 }
