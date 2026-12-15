@@ -3,20 +3,25 @@ reactor: true
 id: S-03
 kind: spec
 phase: lattice
-depends_on: [D-03, R-01, S-01, S-02]
+depends_on: [D-03, D-05, R-01, R-02, S-01, S-02]
 anchors:
   - path: "src/core/index.ts"
     co_change: true
   - path: "src/core/guard/index.ts"
   - path: "src/core/build/index.ts"
     co_change: true
+  - path: "src/core/render/compile-report.ts"
   - path: "src/core/showcase/index.ts"
     co_change: true
   - path: "src/core/workspace/index.ts"
-  - path: "src/renderer/astro/src/pages/index.astro"
+  - path: "src/vite/index.ts"
+    co_change: true
   - path: "src/cordis/index.ts"
+    co_change: true
+  - path: "src/cordis/plugin-host.ts"
   - path: "src/bin/cli.ts"
   - path: "src/bin/vanilla.ts"
+  - path: "scripts/verify-hygiene.ts"
   - path: "scripts/sync-skill.ts"
 ack:
   D-03: aeed6a1f126c4c9d
@@ -27,57 +32,41 @@ ack:
   "src/core/index.ts": 34324584432bc0c2
   "src/core/showcase/index.ts": 38218c28226bd7d4
 ---
-# S-03 · Core-Shell 1A CLI, Build Pipeline, Guard & Dev Toolbar Workbench Contract
+# S-03 · Core-Shell 1A CLI, Single-File Compiler, Guard, Cordis Host & Vite 8 Workbench Contract
 
-> Crystallized normative specification from Wayfinder Ticket 04 (`phase: stone`, zero open holes; completes the Demo v0 spec triad alongside `S-01` and `S-02`). Governs CLI commands, exit codes, JSON envelopes, Core-Shell 1A Fiber lifecycle, Astro 7 build/dev wiring, the Single-File Guard, Astro Dev Toolbar Workbench single-route isolation, Schema-generated Master Guide live sync, and progressive-disclosure cold-pool skill boundaries; `lattice` anchors: `src/{cordis,bin,core/{guard,showcase,build,workspace},renderer/astro}` and `scripts/sync-skill.ts`.
+> Normative specification governing CLI commands, exit codes, JSON envelopes, `"Everything is a Plugin"` Cordis 4 `PluginHost` lifecycle, the pure Vanilla single-file HTML compiler & `<meta>` CSP `guardSingleFile`, the Vite 8 `lion-report/vite` HMR dev server & Shadow DOM `<lr-dev-workbench>`, Schema-generated Master Guide live sync, and the per-plugin physical storage ledger; `lattice` anchors: `src/{core,vite,cordis,bin}` and `scripts/{verify-hygiene,sync-skill}.ts`.
 
-## CLI Command Surface, Exit Codes & Agent-Native Output
+## CLI Command Surface, Exit Codes & Localized Agent-Native Output
 
-- The CLI SHALL expose 7 non-interactive subcommands with all flags declared strictly via `@cordisjs/cli` `.option(...)` chains (`R-01`):
-  - `build <entry> [--alt <file>] [-o <out.html>] [--theme <name|path>] [--template <name>] [--lang zh|en] [--toc|--no-toc] [--config <path>] [--keep-failed <path>] [--json] [-v|--verbose]`: compiles one `<entry>` (and optional `--alt`) to `<entry-dir>/<entry-stem>.html` by default; passing `-o -` SHALL fail with exit code `2` so Single-File Guard directory checks are never bypassed.
-  - `check <entry> [--alt <file>] [--theme <name|path>] [--template <name>] [--config <path>] [--json] [-v|--verbose]`: runs full non-Astro preflight (`ReportConfig`, Frontmatter, `AssetResolver`, `DESIGN.md` token compilation, `S-01` closed-catalog Safe MDX gate, `S-02` media/SVG static scan and byte limits, and `--alt` consistency) without booting Astro.
-  - `catalog [--prompt | --json-schema] [--primitive <Name>]`: writes derived prompt cards or Draft 2020-12 JSON Schema to stdout per `S-01` (`--prompt` default, mutually exclusive format flags).
-  - `dev [entry] [--alt <file>] [--port <n>] [--theme <name|path>] [--template <name>] [--open] [--no-playground]`: starts programmatic Astro 7 `dev()` serving the pure isomorphic report directly on `/` (`/__playground` is unmounted / 404); omitting `[entry]` renders the Schema-generated bilingual Master Guide & Benchmark covering all active primitives, enum variants, Frontmatter schema table, L2/L3 typography, and 5-tier asset inventory; passing `[entry]` boots in Product mode with one-click switching to the Master Guide via the Astro Dev Toolbar (`--no-playground` sets `devToolbar.enabled: false`).
-  - `init [dir] [--template brief|research] [--lang zh|en] [--force]`: scaffolds `report.mdx`, `.lion-report/config.json`, AND the auto-generated bilingual Master Guide (`.lion-report/guide.zh.mdx`, `.lion-report/guide.en.mdx`, `.lion-report/showcase.svg`); existing `report.mdx` or `.lion-report/config.json` without `--force` exits `2`.
-  - `assets [themes|templates|components] [--json]` (plus alias `themes` -> `assets themes`): lists resolved assets across the 5-level `AssetResolver` (`S-02`) with winning tier and path.
-  - `clean [--cache] [--json]`: removes leftover `os.tmpdir()/lion-report-job-*` build workspaces and optional caches only, never deleting user Markdown sources or delivered `.html` outputs.
-- Exit codes SHALL map deterministically to 4 tiers: `0` success; `1` domain validation or gate failure (Frontmatter, Safe MDX gate, media/SVG safety or byte limit, Single-File Guard); `2` CLI usage, `CliSyntaxError`, invalid config, `-o -`, existing `init` target without `--force`, or missing input/asset; `3` unexpected I/O, OS, or Astro runtime failure.
-- Default text mode SHALL emit 1 summary line on success and structured errors (`[FAIL] <code> | <file:line>: <fact>` plus `↳ 修复: <hint>`) capped at `<= 2048` bytes unless `-v|--verbose` is set; `--json` SHALL emit `{ ok: boolean, command: string, exitCode: 0|1|2|3, summary: string, output?: { path?, bytes?, lang?, theme?, template? }, diagnostics: Array<{ severity: "error"|"warning", code: string, message: string, file?: string, line?: number, column?: number, hint?: string }>, metrics?: { durationMs: number } }`.
+- The CLI SHALL expose 7 non-interactive subcommands with all flags declared strictly via `@cordisjs/cli` `.option(...)` chains (`R-01`) and published package subpath exports `"."`, `"./vite"`, `"./cordis"`, and `"./package.json"`:
+  - `build <entry> [--alt <file>] [-o <out.html>] [--theme <name|path>] [--template <name>] [--lang <bcp47>] [--ui-lang <bcp47>] [--ignore-engines] [--toc|--no-toc] [--config <path>] [--keep-failed <path>] [--json] [-v|--verbose]`: compiles `<entry>` (and optional `--alt`) to `<entry-dir>/<entry-stem>.html` by default; `-o -` exits `2` (`invalid-output-path`).
+  - `check <entry> [--alt <file>] [--theme <name|path>] [--template <name>] [--lang <bcp47>] [--ui-lang <bcp47>] [--ignore-engines] [--config <path>] [--json] [-v|--verbose]`: runs full preflight (`ReportConfig`, Cordis plugin sync, Frontmatter, 4-tier `AssetResolver`, `DESIGN.md` tokens, `S-01` Safe MDX gate, `S-02` media/SVG scan, `--alt` consistency) without emitting HTML.
+  - `catalog [--prompt | --json-schema] [--primitive <Name>] [--config <path>] [--ui-lang <bcp47>] [--ignore-engines]`: prints derived L4 prompt cards or Draft 2020-12 JSON Schema across built-in, Tier-2 `.lion-report/`, and Tier-3 Cordis plugin primitives.
+  - `dev [entry] [--alt <file>] [--port <n>] [--theme <name|path>] [--template <name>] [--lang <bcp47>] [--ui-lang <bcp47>] [--ignore-engines] [--config <path>] [--open] [--no-playground]`: starts the Vite 8 HMR preview server on `/`; omitting `[entry]` boots directly into the bilingual Master Guide, while `--no-playground` omits `<lr-dev-workbench>`.
+  - `init [dir] [--template brief|research] [--lang <bcp47>] [--ui-lang <bcp47>] [--force] [--json]`: scaffolds `report.mdx`, `.lion-report/config.json`, and `.lion-report/{guide.zh.mdx,guide.en.mdx,showcase.svg}` (`init-target-exists` exit `2` without `--force`).
+  - `assets [themes|templates|components] [--config <path>] [--ui-lang <bcp47>] [--ignore-engines] [--json]` (plus alias `themes`): lists resolved assets across the 4-tier `AssetResolver` (`tier`, `ownershipState`, `integrity`, `dirPath`).
+  - `clean [--cache] [--ui-lang <bcp47>] [--json]`: removes leftover `os.tmpdir()/lion-report-job-*` workspaces (and `lion-report-cache-*` when `--cache` is passed) without touching user files.
+- Exit codes SHALL map deterministically to 4 tiers: `0` success; `1` domain/security gate failure (Frontmatter, Safe MDX gate, Liquid/CSS safety, media/SVG safety or budget, Single-File Guard); `2` CLI usage, `CliSyntaxError`, invalid config, `engine-version-mismatch`, `plugin-not-found`, `plugin-config-invalid`, `-o -`, or missing input/asset; `3` unexpected I/O or runtime failure.
+- Default text mode SHALL pre-resolve `uiLang` before config/plugin execution, emitting 1 summary line on success and `[FAIL] <code> | <location>: <message>` plus localized `↳ <Fix|修复>: <hint>` (`<= 2048` UTF-8 bytes unless `-v`); `--json` emits invariant English `{ ok, command, exitCode, summary, output?, diagnostics, metrics: { durationMs } }`.
 
-## Core-Shell 1A Fiber Lifecycle & Vanilla Escape Hatch
+## Core-Shell 1A, Cordis 4 `PluginHost` & Vanilla Escape Hatch
 
-- `src/core/` MUST stay 100% pure Vanilla TypeScript with zero `cordis` imports, exporting plain-data functions (`checkReport`, `buildReport`, `startDevServer`, `buildProjectShowcaseBundle`, `syncProjectGuideIfPresent`, `resolveAssets`, `formatCatalogPrompt`, `exportCatalogJsonSchema`, `guardSingleFile`).
-- `src/cordis/` SHALL register only a thin `report` service tracking plugin-contributed themes, templates, and components via `ctx.effect(acquire -> disposer)` pairs so `fiber.dispose()` unregisters them cleanly; service property wrappers MUST NOT be compared via `===` or `instanceof` (`R-01`).
-- Both programmatic callers and `src/bin/cli.ts` SHALL execute via `await cli.execute(new Input.Argv(argv))` wrapped in `try { ... } finally { await ctx.fiber.dispose() }` (never `ctx.start()/stop()`, never `fiber.state` checks, and never `executeArgv()`), catching `instanceof CliSyntaxError` as exit code `2`.
-- `src/bin/vanilla.ts` SHALL expose a zero-Cordis escape hatch (~40-60 lines) driving `build`, `check`, and `catalog` directly over `src/core/` with identical `0/1/2/3` exit codes.
+- `src/core/` MUST stay 100% pure Vanilla TypeScript with zero `cordis` imports, while `src/bin/vanilla.ts` exposes a zero-Cordis CLI entrypoint over `build`, `check`, and `catalog` with identical `0/1/2/3` exit codes.
+- `CordisPluginHost` (`src/cordis/plugin-host.ts`) mounts built-in capabilities (`builtinAssetsPlugin` at Tier 4, `builtinShikiPlugin`, `builtinKatexPlugin`, `cliCommandsPlugin`, and dev-only `devWorkbenchPlugin`) alongside external `config.plugins[]` (`mod.default ?? mod`) uniformly via `ctx.use()` and `ctx.effect(acquire -> disposer)`.
+- All Fiber mounts, `fiber.update()` config mutations, and `fiber.dispose()` teardowns execute inside `ReportService.batch(fn)`, coalescing multi-hook updates into at most one `onDidChange` emission and mapping Zod 4 `StandardSchemaV1` `ValidationError` failures to `plugin-config-invalid` (`exitCode: 2`).
 
-## Astro 7 Build Pipeline, Media Rewrite & Workspace Isolation
+## Pure Vanilla Single-File Compiler, `<meta>` CSP & `guardSingleFile`
 
-- Programmatic `build()` and `dev()` (`astro@7.4.14` + `@astrojs/mdx@8.1.6` under Node 24) SHALL target the read-only internal host (`src/renderer/astro/`) with `output: 'static'`, `integrations: [mdx()]`, `build.inlineStylesheets: 'always'`, zero `client:*` islands, and no `public/` directory (`R-01`).
-- Every `build` call SHALL allocate `os.tmpdir()/lion-report-job-<pid>-<rand>/` for `outDir` and cache and delete it inside `finally`, leaving zero `.astro/` or `dist/` residue in the user's working directory.
-- `build` MUST run fail-fast preflight before booting Astro: `ReportConfig` + Frontmatter -> `AssetResolver` + `DESIGN.md` token compile -> `S-01` Safe MDX hard gate + `S-02` media preflight -> Astro `build()` -> Single-File Guard -> atomic write.
-- `virtual-mdx-plugin` SHALL resolve `virtual:external-doc/primary.mdx` (and `virtual:external-doc/alt.mdx` for `--alt`) to real absolute paths in `resolveId`, and its `load()` hook SHALL rewrite both Markdown `![alt](path)` and `<Figure src="path" ... />` through the unified `S-02` media validator/SVG scanner into `<img src="data:...">` JSX with shared `maxImageBytes` and `maxTotalImageBytes` accounting.
-- Once Single-File Guard passes, `build` SHALL write output atomically via a same-directory temp file plus `fs.rename` (falling back to `copyFile` + `unlink` on cross-device `EXDEV`).
+- `compileCheckedReportToHtml()` compiles MDAST directly through locked `LiquidJS` templates, Light DOM `<lr-*>` component hosts, lazy 25-lang pure-JS Shiki, on-demand 20-`woff2` KaTeX, `lightningcss` scoping/minification, and on-demand CSP-hashed L1 behavior IIFEs (`theme-toggle`, `lang-toggle`, `copy-code`, `tabs`, `sort-table`, pre-bundled via in-memory `vite.build`).
+- Every build stages `index.html` inside `os.tmpdir()/lion-report-job-<pid>-<rand>/out/` (cleaned in `finally`) and runs `guardSingleFile(outDir)` over `parse5` + `lightningcss`, enforcing: (1) exact 1 file (`index.html`), (2) mandatory `<head>` `<meta http-equiv="Content-Security-Policy">` locking `default-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src <'none' | exact 'sha256-...'>; base-uri 'none'; form-action 'none'; object-src 'none';`, (3) zero external fetches, `@import`, disallowed `url(...)`, `on*` attributes, `<script type="module">`, `<foreignObject>`, or `<lr-dev-workbench>`, (4) `--color-background` token presence and `<= 5` deduplicated `data-lr-behavior-script` tags, and (5) atomic rename delivery (`single-file-guard-failed` exit `1` on any violation).
 
-## Single-File Guard Contract
+## Vite 8 `lion-report/vite` Dev Server, Zero-Reload CSS HMR & Workbench
 
-- Before writing the target `.html`, `guardSingleFile(outDir)` SHALL enforce 5 hard assertions:
-  1. Recursive `outDir` inventory equals **exact count 1 file**: `index.html` (zero companion `.js`, `.css`, image, font, or sourcemap files).
-  2. Zero external resource fetches: no `<script src>`, no `<link rel="stylesheet|preload|modulepreload|icon" href>`, no `src="http(s)://..."` / `src="//..."` / `src="/..."`, and no CSS `@import` or `url(http...)` (prose `<a href="https://...">` links remain valid).
-  3. Zero framework islands or module scripts: no `<astro-island`, no `<script type="module"`, and no `data-astro-` hydration attributes.
-  4. Inline token style and controlled script budget: at least one inline `<style>` defining `--color-background`, and every `<script>` carries `data-lr-script="theme-toggle"` or `data-lr-script="lang-toggle"` (at most 2 inline scripts).
-  5. Media and shell purity: every `<img>` `src` begins with `data:image/`, and zero `<iframe>` or `data-lr-playground` nodes appear.
-- Any Guard violation SHALL abort with exit code `1` (`single-file-guard-failed`), report all failing assertions, and leave the target `.html` untouched (saving the failed artifact only when `--keep-failed <path>` is passed).
+- `lion-report/vite` (`createLionReportVitePlugin` / `lionReport` / `startDevServer`) wraps Vite 8 `createServer` (`appType: "custom"`), resolving `/@lr/workbench-client` via `resolveId` to its real on-disk module path with `PACKAGE_ROOT` and `projectRoot` in `server.fs.allow` so Vite's Oxc pipeline strips TypeScript and injects `import.meta.hot` cleanly from any working directory.
+- Dev HTTP responses widen `<meta>` CSP (`connect-src 'self' ws: wss:; script-src 'self' 'unsafe-inline'`) solely inside `transformIndexHtml` and mount Shadow DOM `<lr-dev-workbench>` exposing `Product <-> Master Guide`, `theme`, `template`, `lang`, color scheme, active L4 catalog cards, and live Gate/Guard diagnostics over Vite WebSocket events (`lr:snapshot`, `lr:css-update`, `lr:patch-state`).
+- When non-CSS document structure is unchanged (such as theme/token edits), the server updates `currentPureHtml` in memory (preventing stale `F5` reloads) and pushes `lr:css-update` for `< 5 ms` zero-reload `<style data-lr-styles>` and `<meta name="lion-report-assets">` swaps; body/template/mode changes push `lr:snapshot` + `full-reload`, local `.ts`/`.mjs` Cordis plugins hot-reload via `server.ssrLoadModule()`, Master Guide files sync automatically without self-trigger loops, and initial/live Gate failures serve a recoverable diagnostic HTML shell (while missing `entryPath` `ENOENT` exits `2`).
 
-## Astro Dev Toolbar Workbench, Schema-Generated Master Guide & Live Sync
+## Per-Plugin Physical Storage Ledger & Skill Sync
 
-- Single-route `/` SHALL serve the 100% isomorphic report surface; unless `--no-playground` is set, a dev-only Astro integration SHALL register `addDevToolbarApp` (`id: "lion-report"`, `/src/toolbar-app.js` inside `<astro-dev-toolbar>` Shadow DOM, physically absent from `build()`) providing controls for `Product <-> Master Guide`, `theme`, `template`, `lang`, color scheme (`auto/light/dark`), active L4 catalog snippets, and live gate diagnostics.
-- State switches and file watchers SHALL communicate over Vite's HMR channel (`lr:request-snapshot`, `lr:snapshot`, `lr:patch-state` with `vite.server.hmr: true`, never `Astro.url.searchParams`), invalidating virtual/MDX modules across Vite environments and triggering live reload.
-- Whenever Product `.mdx`, `config.json`, `--theme DESIGN.md`, or `.lion-report/{themes,components,templates}/` changes during `dev`, the server SHALL hot-reload `/` and automatically regenerate `.lion-report/guide.{zh,en}.mdx` from the live Zod & asset schemas (ignoring self-writes to generated guide files to prevent loops).
-
-## Progressive-Disclosure Cold-Pool Skill & Asset Authoring Loop
-
-- Post-Demo v0 acceptance SHALL ship a single cold-pool skill directory `~/.agents/packages/lion-report/` (0 resident tokens) split by progressive disclosure:
-  - Default `SKILL.md` (~60-80 lines) serves **production mode**: Frontmatter protocol, 3-line `.md`/`.mdx` rules, `check`/`build`/`catalog`/`assets` commands, an auto-synced `<!-- catalog:begin -->...<!-- catalog:end -->` 7-primitive cheat card maintained by `pnpm sync:skill` (plus `lion-report catalog --prompt` when custom components exist), and a concise pointer to `lion-report dev` (`/` + Astro Dev Toolbar Workbench with auto-synced `.lion-report/guide.{zh,en}.mdx`) and `./references/asset-authoring.md`.
-  - On-demand `./references/asset-authoring.md` serves **Playground & constrained Web Dev asset design** (Astro `.astro` + Vanilla CSS + `DESIGN.md` + `.strict()` Zod), routing assets by tier (`Tier 2` `.lion-report/` project default, `Tier 3` `~/.config/lion-report/` user reuse, `Tier 5` `assets/` built-ins with `pnpm sync:skill`) and referencing cold-pool `astro`, `modern-web-guidance`, and `lion-design` (Path B) by pointer only.
-- Authored themes, templates, and components MUST pass a 3-stage acceptance loop before delivery: (1) static spec gate (`manifest.json` `.strict()` Zod; `@google/design.md lint` 0-error/0-warn for themes; `defineReportPrimitive` with zero `client:*`, zero `src/core/*` relative imports, and 12-key tokens + `color-mix()` for components), (2) build purity gate (`lion-report check` + `lion-report build` passing Single-File Guard), and (3) visual gate (`lion-report dev` on `/` + the Astro Dev Toolbar Workbench across `390/768/1280px` via browser DevTools responsive mode + light/dark, with `.lion-report/guide.{zh,en}.mdx` as the full-variant visual benchmark, plus optional external 0-token `impeccable detect <out.html>`).
+- `scripts/verify-hygiene.ts` audits the production dependency graph (`pnpm list --prod --depth Infinity --json`) deduplicated by `(dev, ino)` with 4 KiB physical block accounting and exact `PSS` conservation across `lion-report:{kernel,builtin-shiki,builtin-katex,builtin-assets,vite-toolchain}`: banning direct root `postcss` and transitive `postcss` outside `lion-report:vite-toolchain`, enforcing `0` unclaimed `dist/` files, and restricting `.node` N-API binaries strictly to the regex-allowlisted Vite/Rolldown/Lightning CSS packages inside `lion-report:vite-toolchain`.
+- `scripts/sync-skill.ts` (`pnpm sync:skill [--check]`) keeps `<!-- catalog:begin -->...<!-- catalog:end -->` synchronized idempotently with the built-in L4 catalog.

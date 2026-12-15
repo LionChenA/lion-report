@@ -15,6 +15,7 @@ anchors:
     co_change: true
   - path: "src/core/assets/index.ts"
     co_change: true
+  - path: "src/core/render/css-scope.ts"
   - path: "assets/themes/editorial/DESIGN.md"
   - path: "assets/themes/technical/DESIGN.md"
   - path: "assets/templates/brief/layout.liquid"
@@ -29,7 +30,7 @@ ack:
 ---
 # S-02 · L1 Themes, Liquid Templates, Hermetic Config, BCP-47 & Asset Contract
 
-> Normative specification governing hermetic `ReportConfig`, BCP-47 `locales/`, Frontmatter, pure-data Liquid templates and `DESIGN.md` themes, generalized `--alt` bilingual merge, local media/SVG inlining, and the 4-tier `@scope/name` `AssetResolver`; `lattice` anchors: `src/core/{config,i18n,tokens,bilingual,media,assets}` and `assets/{themes,templates}/`.
+> Normative specification governing hermetic `ReportConfig`, BCP-47 `locales/`, Frontmatter, pure-data Liquid templates and `DESIGN.md` themes, Lightning CSS `<lr-*>` scoping, generalized `--alt` bilingual merge, local media/SVG inlining, and the 4-tier `@scope/name` `AssetResolver`; `lattice` anchors: `src/core/{config,i18n,tokens,bilingual,media,assets,render/css-scope.ts}` and `assets/{themes,templates}/`.
 
 ## Hermetic `ReportConfig` Policy Layer & BCP-47 Surface Isolation
 
@@ -45,11 +46,11 @@ ack:
 - Report Frontmatter SHALL validate against a `.strict()` schema (`frontmatter-invalid` exit `1`): required `title: string(>=1)`, optional `subtitle`, canonical BCP-47 `lang`, `template` (`@scope/kebab-name` or `kebab-name`), `theme` (`@scope/kebab-name`, `kebab-name`, or relative `DESIGN.md` path), `date: YYYY-MM-DD`, `author`, `tags` (`1..8`), `summary`, and `toc: boolean`.
 - Effective `theme` SHALL resolve in exact order: `CLI --theme > Frontmatter.theme > explicit project config defaults.theme > resolved TemplateManifest.defaultTheme > built-in "editorial"`.
 
-## Sandboxed Liquid Templates (`brief` & `research`) & PostCSS `<lr-*>` Scoping
+## Sandboxed Liquid Templates (`brief` & `research`) & Lightning CSS `<lr-*>` Scoping
 
 - Templates and components SHALL render through a 4-point locked `LiquidJS` engine (`strictVariables: true`, `strictFilters: true`, `ownPropertyOnly: true`, `outputEscape: "escape"` with built-in `| raw` stripped), overriding `include`, `render`, `layout`, `block`, and `raw` tags to throw `unsafe-liquid-template` (`exitCode: 1`) and exposing only 22 deterministic filters (UTC `date`), `{% slot %}`, and `{% region toc|content %}`.
 - `brief` (`@lion-report/brief`, `defaultToc: false`) renders a single-column (`max-width: 72ch`) layout with collapsible top `<details>` TOC when `toc: true`; `research` (`@lion-report/research`, `defaultToc: true`) renders a sticky sidebar TOC (`>= 1024px`, collapsing to `<details>` on mobile and omitted when zero `h2` headings exist).
-- Every stylesheet MUST pass PostCSS security scanning (`unsafe-asset-css` exit `1` on `@import` or non-`data:`/non-`#fragment` `url(...)`); component `style.css` auto-scopes to its Light DOM host tag (`@lion-report/<slug>` -> `<lr-slug>`, `@<scope>/<slug>` -> `<lr-scope-slug>`) with default `display: block`/`inline`, `:host` rewriting, `@media`/`@supports`/`@container` recursion, and `html`/`body`/`:root` rejection.
+- Every stylesheet MUST pass `lightningcss` AST security scanning (`unsafe-asset-css` exit `1` on syntax errors, `@import`, or non-`data:`/non-`#fragment` `url(...)`); component `style.css` lowers native CSS Nesting (`Features.Nesting`), recursively rejects `html`/`body`/`:root` at every selector depth (including inside `:is`, `:where`, `:not`, `:has`, `:nth-child(... of S)`), auto-scopes to its Light DOM host tag (`@lion-report/<slug>` -> `<lr-slug>`, `@<scope>/<slug>` -> `<lr-scope-slug>`) across top-level, `@media`, `@supports`, and `@container` rules, and merges stylesheets deterministically under `minify: true`.
 
 ## Pure-Vanilla `DESIGN.md` Token Compiler & Verified Built-In Palettes
 
