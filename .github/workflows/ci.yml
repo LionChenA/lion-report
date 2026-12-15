@@ -32,8 +32,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check pre-bundled browser runtime drift
+        run: pnpm bundle:runtime -- --check
+
       - name: Build package dist
         run: pnpm build:pkg
+
+      - name: Verify per-plugin physical storage ledger (transitional until M2-C)
+        run: pnpm verify:hygiene -- --transitional
 
       - name: Typecheck
         run: pnpm typecheck
