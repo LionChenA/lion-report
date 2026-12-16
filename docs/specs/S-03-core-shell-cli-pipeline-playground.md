@@ -52,7 +52,7 @@ ack:
 ## Core-Shell 1A, Cordis 4 `PluginHost` & Vanilla Escape Hatch
 
 - `src/core/` MUST stay 100% pure Vanilla TypeScript with zero `cordis` imports, while `src/bin/vanilla.ts` exposes a zero-Cordis CLI entrypoint over `build`, `check`, and `catalog` with identical `0/1/2/3` exit codes.
-- `CordisPluginHost` (`src/cordis/plugin-host.ts`) mounts built-in capabilities (`builtinAssetsPlugin` at Tier 4, `builtinShikiPlugin`, `builtinKatexPlugin`, `cliCommandsPlugin`, and dev-only `devWorkbenchPlugin`) alongside external `config.plugins[]` (`mod.default ?? mod`) uniformly via `ctx.use()` and `ctx.effect(acquire -> disposer)`.
+- `CordisPluginHost` (`src/cordis/plugin-host.ts`) mounts built-in compiler capabilities (`builtinAssetsPlugin` at Tier 4, `builtinShikiPlugin`, `builtinKatexPlugin`) and CLI commands (`cliCommandsPlugin`) alongside external `config.plugins[]` (`mod.default ?? mod`) uniformly via `ctx.use()` and `ctx.effect(acquire -> disposer)`.
 - All Fiber mounts, `fiber.update()` config mutations, and `fiber.dispose()` teardowns execute inside `ReportService.batch(fn)`, coalescing multi-hook updates into at most one `onDidChange` emission and mapping Zod 4 `StandardSchemaV1` `ValidationError` failures to `plugin-config-invalid` (`exitCode: 2`).
 
 ## Pure Vanilla Single-File Compiler, `<meta>` CSP & `guardSingleFile`
