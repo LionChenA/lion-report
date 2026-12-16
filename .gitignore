@@ -13,7 +13,7 @@ dist/
 coverage/
 *.tsbuildinfo
 
-# git-reactor derived state (never commit)
+# reactor derived state (never commit)
 .git/reactor/
 
 # environment & OS noise

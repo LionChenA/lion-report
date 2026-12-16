@@ -59,7 +59,7 @@
     "sync:skill": "node scripts/sync-skill.ts",
     "verify:determinism": "node scripts/verify-determinism.ts",
     "verify:hygiene": "node scripts/verify-hygiene.ts",
-    "check:reactor": "REACTOR_AGENT=1 git-reactor check --cohesion",
+    "check:reactor": "REACTOR_AGENT=1 reactor check --close",
     "pack:verify": "node scripts/verify-pack.ts"
   },
   "dependencies": {

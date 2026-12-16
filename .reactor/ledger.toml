@@ -1,0 +1,468 @@
+base_code_tree = "aa66aa415e367e2b"
+base_doc_tree = "18d61a6349f1a150"
+parent_git_rev = "6e960da9e7a77b89f26bf9690e19f85c6fff8c74"
+version = 1
+
+[blocks]
+"docs/decisions/D-01-primitives-and-safe-mdx.md#^d01f10" = "2f4149591f284def"
+"docs/decisions/D-02-themes-templates-bilingual-assets.md#^d02f10" = "784d652e3ca4061b"
+"docs/decisions/D-03-core-shell-runtime-and-governance.md#^d03f10" = "7df80dfe4ae4b9e6"
+"docs/decisions/D-04-slides-compression-and-plugin-layering.md#^d04f10" = "c54444320127839c"
+"docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md#^d05f10" = "c5acc8a3e97b20f4"
+"docs/premises/P-01-context-and-boundaries.md#^p01f10" = "382f5791d6eddc5c"
+"docs/research/R-01-node24-empirical-probe.md#^r01f10" = "594a158a88f5c7cc"
+"docs/research/R-02-vanilla-pipeline-probe.md#^r02f10" = "07eb154675937178"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a01" = "75d11a2b0719be95"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a02" = "98993a7e8c4dbfb3"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a03" = "73fde724015f46c7"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a04" = "060858188189bc53"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a05" = "7fb9f852a2f7035f"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01f10" = "12a092bc9e68e58f"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a01" = "bf2b975b0aa740db"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a02" = "2025c3688f800879"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a03" = "a8fc855195c74698"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a04" = "8eea6c01a2121e1f"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a05" = "4015adaf1e3311f1"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a06" = "373b585ac0ac7b0b"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a07" = "3cda68bf842bb943"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a08" = "a70c06b87397f56f"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a09" = "80940ceab405e84e"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a10" = "491fe883465c5720"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a11" = "fc3223154e094563"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a12" = "5a45f2178f40ce76"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a13" = "21f815bed8fb1735"
+"docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02f10" = "e9695d5a103ff62a"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a01" = "eefbc36a497bf250"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a02" = "72ba513669f9e46e"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a03" = "614181b06b3dd1f0"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a04" = "1217d257d5b1c962"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a05" = "058d8ea542f75182"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a06" = "11f4d2d8af9eec5d"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a07" = "3147d75624e76101"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a08" = "4e9d2d2464b020f3"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a09" = "60716a814935376f"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a10" = "b98951dc6fb6e6e2"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a11" = "673485837a20de2c"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a12" = "1b101c85add25cb2"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a13" = "27d5e6b457d4c9c4"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03f10" = "ecca35ee6af8cd5e"
+
+[[edges]]
+from = "docs/decisions/D-01-primitives-and-safe-mdx.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/premises/P-01-context-and-boundaries.md#^p01f10"
+to_digest = "382f5791d6eddc5c"
+
+[[edges]]
+from = "docs/decisions/D-01-primitives-and-safe-mdx.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/decisions/D-02-themes-templates-bilingual-assets.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/premises/P-01-context-and-boundaries.md#^p01f10"
+to_digest = "382f5791d6eddc5c"
+
+[[edges]]
+from = "docs/decisions/D-02-themes-templates-bilingual-assets.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/decisions/D-03-core-shell-runtime-and-governance.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/premises/P-01-context-and-boundaries.md#^p01f10"
+to_digest = "382f5791d6eddc5c"
+
+[[edges]]
+from = "docs/decisions/D-03-core-shell-runtime-and-governance.md"
+from_digest = "d95538c296cd0cfb"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/decisions/D-04-slides-compression-and-plugin-layering.md"
+from_digest = "03ddaeca915a8891"
+rel = "basis"
+to = "docs/decisions/D-03-core-shell-runtime-and-governance.md#^d03f10"
+to_digest = "7df80dfe4ae4b9e6"
+
+[[edges]]
+from = "docs/decisions/D-04-slides-compression-and-plugin-layering.md"
+from_digest = "03ddaeca915a8891"
+rel = "basis"
+to = "docs/premises/P-01-context-and-boundaries.md#^p01f10"
+to_digest = "382f5791d6eddc5c"
+
+[[edges]]
+from = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md"
+from_digest = "b90dab0e01f289b0"
+rel = "basis"
+to = "docs/decisions/D-02-themes-templates-bilingual-assets.md#^d02f10"
+to_digest = "784d652e3ca4061b"
+
+[[edges]]
+from = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md"
+from_digest = "b90dab0e01f289b0"
+rel = "basis"
+to = "docs/decisions/D-03-core-shell-runtime-and-governance.md#^d03f10"
+to_digest = "7df80dfe4ae4b9e6"
+
+[[edges]]
+from = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md"
+from_digest = "b90dab0e01f289b0"
+rel = "basis"
+to = "docs/premises/P-01-context-and-boundaries.md#^p01f10"
+to_digest = "382f5791d6eddc5c"
+
+[[edges]]
+from = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md"
+from_digest = "b90dab0e01f289b0"
+rel = "basis"
+to = "docs/research/R-02-vanilla-pipeline-probe.md#^r02f10"
+to_digest = "07eb154675937178"
+
+[[edges]]
+from = "docs/issues/I-01-lattice-anchor-rule.md"
+from_digest = "73e44826faafd45b"
+rel = "basis"
+to = "docs/decisions/D-03-core-shell-runtime-and-governance.md#^d03f10"
+to_digest = "7df80dfe4ae4b9e6"
+
+[[edges]]
+from = "docs/issues/I-02-oss-v01-implementation-plan.md"
+from_digest = "eb23b7ccaccc0947"
+rel = "basis"
+to = "docs/decisions/D-04-slides-compression-and-plugin-layering.md#^d04f10"
+to_digest = "c54444320127839c"
+
+[[edges]]
+from = "docs/issues/I-02-oss-v01-implementation-plan.md"
+from_digest = "eb23b7ccaccc0947"
+rel = "basis"
+to = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md#^d05f10"
+to_digest = "c5acc8a3e97b20f4"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md"
+from_digest = "015fb54e12ab88a3"
+rel = "basis"
+to = "docs/decisions/D-01-primitives-and-safe-mdx.md#^d01f10"
+to_digest = "2f4149591f284def"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md"
+from_digest = "015fb54e12ab88a3"
+rel = "basis"
+to = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md#^d05f10"
+to_digest = "c5acc8a3e97b20f4"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md"
+from_digest = "015fb54e12ab88a3"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md"
+from_digest = "015fb54e12ab88a3"
+rel = "basis"
+to = "docs/research/R-02-vanilla-pipeline-probe.md#^r02f10"
+to_digest = "07eb154675937178"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a01"
+from_digest = "75d11a2b0719be95"
+rel = "anchors"
+to = "src/core/catalog/index.ts"
+to_digest = "246be262dfb4d8f4"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a02"
+from_digest = "98993a7e8c4dbfb3"
+rel = "anchors"
+to = "src/core/catalog/builtin.ts"
+to_digest = "610cf880ef681f52"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a03"
+from_digest = "73fde724015f46c7"
+rel = "anchors"
+to = "src/core/catalog/validator.ts"
+to_digest = "996432661622bf87"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a04"
+from_digest = "060858188189bc53"
+rel = "anchors"
+to = "src/core/gate/index.ts"
+to_digest = "3742befdcaec1fc5"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a05"
+from_digest = "7fb9f852a2f7035f"
+rel = "anchors"
+to = "src/core/gate/jsx.ts"
+to_digest = "2ccbd2e35d70b4b6"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md"
+from_digest = "87d01d353220227e"
+rel = "basis"
+to = "docs/decisions/D-02-themes-templates-bilingual-assets.md#^d02f10"
+to_digest = "784d652e3ca4061b"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md"
+from_digest = "87d01d353220227e"
+rel = "basis"
+to = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md#^d05f10"
+to_digest = "c5acc8a3e97b20f4"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md"
+from_digest = "87d01d353220227e"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md"
+from_digest = "87d01d353220227e"
+rel = "basis"
+to = "docs/research/R-02-vanilla-pipeline-probe.md#^r02f10"
+to_digest = "07eb154675937178"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a01"
+from_digest = "bf2b975b0aa740db"
+rel = "anchors"
+to = "src/core/config/index.ts"
+to_digest = "3e3b5a28c863bd29"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a02"
+from_digest = "2025c3688f800879"
+rel = "anchors"
+to = "src/core/i18n/index.ts"
+to_digest = "807e9e58321230de"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a03"
+from_digest = "a8fc855195c74698"
+rel = "anchors"
+to = "assets/templates/brief/layout.liquid"
+to_digest = "cc35f35ccacecaf5"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a04"
+from_digest = "8eea6c01a2121e1f"
+rel = "anchors"
+to = "assets/templates/research/layout.liquid"
+to_digest = "99fff40a2a85d756"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a05"
+from_digest = "4015adaf1e3311f1"
+rel = "anchors"
+to = "src/core/render/css-scope.ts"
+to_digest = "8bfcda59eb4ee16a"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a06"
+from_digest = "373b585ac0ac7b0b"
+rel = "anchors"
+to = "src/core/tokens/index.ts"
+to_digest = "6d10cfee90f2bd35"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a07"
+from_digest = "3cda68bf842bb943"
+rel = "anchors"
+to = "assets/themes/editorial/manifest.json"
+to_digest = "db00ca8e1dce8f29"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a08"
+from_digest = "a70c06b87397f56f"
+rel = "anchors"
+to = "assets/themes/editorial/theme.css"
+to_digest = "2a25a0c757f1475c"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a09"
+from_digest = "80940ceab405e84e"
+rel = "anchors"
+to = "assets/themes/technical/manifest.json"
+to_digest = "cab7bdb991efb6a0"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a10"
+from_digest = "491fe883465c5720"
+rel = "anchors"
+to = "assets/themes/technical/theme.css"
+to_digest = "0d61de2c36ca10d7"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a11"
+from_digest = "fc3223154e094563"
+rel = "anchors"
+to = "src/core/bilingual/index.ts"
+to_digest = "fc44f3a8737d8f64"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a12"
+from_digest = "5a45f2178f40ce76"
+rel = "anchors"
+to = "src/core/media/index.ts"
+to_digest = "5e3a70bac0aa6036"
+
+[[edges]]
+from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a13"
+from_digest = "21f815bed8fb1735"
+rel = "anchors"
+to = "src/core/assets/index.ts"
+to_digest = "3e4003f94383a42c"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/decisions/D-03-core-shell-runtime-and-governance.md#^d03f10"
+to_digest = "7df80dfe4ae4b9e6"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/decisions/D-05-oss-asset-model-trust-and-hermetic-project.md#^d05f10"
+to_digest = "c5acc8a3e97b20f4"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/research/R-01-node24-empirical-probe.md#^r01f10"
+to_digest = "594a158a88f5c7cc"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/research/R-02-vanilla-pipeline-probe.md#^r02f10"
+to_digest = "07eb154675937178"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01f10"
+to_digest = "12a092bc9e68e58f"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md"
+from_digest = "9779e942645196e7"
+rel = "basis"
+to = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02f10"
+to_digest = "e9695d5a103ff62a"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a01"
+from_digest = "eefbc36a497bf250"
+rel = "anchors"
+to = "src/bin/cli.ts"
+to_digest = "01c3f727738faccd"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a02"
+from_digest = "72ba513669f9e46e"
+rel = "anchors"
+to = "src/core/workspace/index.ts"
+to_digest = "efd6ffe744518d64"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a03"
+from_digest = "614181b06b3dd1f0"
+rel = "anchors"
+to = "src/core/index.ts"
+to_digest = "e2db1e1c07370c36"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a04"
+from_digest = "1217d257d5b1c962"
+rel = "anchors"
+to = "src/bin/vanilla.ts"
+to_digest = "c264c14937c90010"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a05"
+from_digest = "058d8ea542f75182"
+rel = "anchors"
+to = "src/cordis/index.ts"
+to_digest = "c99e76698dbe601a"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a06"
+from_digest = "11f4d2d8af9eec5d"
+rel = "anchors"
+to = "src/cordis/plugin-host.ts"
+to_digest = "86f3c3b88311d935"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a07"
+from_digest = "3147d75624e76101"
+rel = "anchors"
+to = "src/core/render/compile-report.ts"
+to_digest = "20b61e411d466af8"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a08"
+from_digest = "4e9d2d2464b020f3"
+rel = "anchors"
+to = "src/core/build/index.ts"
+to_digest = "263f327c035dc4df"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a09"
+from_digest = "60716a814935376f"
+rel = "anchors"
+to = "src/core/guard/index.ts"
+to_digest = "21e48f3891d20c8b"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a10"
+from_digest = "b98951dc6fb6e6e2"
+rel = "anchors"
+to = "src/core/showcase/index.ts"
+to_digest = "c529e146997961d9"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a11"
+from_digest = "673485837a20de2c"
+rel = "anchors"
+to = "src/vite/index.ts"
+to_digest = "cc1859f5d0ba47d9"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a12"
+from_digest = "1b101c85add25cb2"
+rel = "anchors"
+to = "scripts/verify-hygiene.ts"
+to_digest = "d219f527a4b51401"
+
+[[edges]]
+from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a13"
+from_digest = "27d5e6b457d4c9c4"
+rel = "anchors"
+to = "scripts/sync-skill.ts"
+to_digest = "50d524b3215e3695"

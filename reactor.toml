@@ -1,7 +1,22 @@
+version = 1
+
+[workspace]
+doc_extensions = [".md"]
+ignore_dirs = [".git", "node_modules", "target", "dist", ".astro", "coverage", ".scratch", ".archify", ".omo", "sessions"]
+
+[vocab]
+phases = ["chaos", "exploring", "lattice", "stone", "archived"]
+kinds = []
+subkinds = []
+
 [cohesion]
 enabled = true
 max_doc_lines = 160
 max_paragraph_sentences = 5
 
 [aliases]
-# custom = "packages/custom/src"
+core = "src/core"
+vite = "src/vite"
+cordis = "src/cordis"
+bin = "src/bin"
+scripts = "scripts"

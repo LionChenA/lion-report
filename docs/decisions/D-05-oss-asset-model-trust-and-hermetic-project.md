@@ -1,18 +1,12 @@
 ---
 reactor: true
-id: D-05
 kind: decision
 phase: stone
-depends_on: [P-01, D-02, D-03, R-02]
-ack:
-  D-02: 5a2d23bfc9e7152c
-  D-03: aeed6a1f126c4c9d
-  P-01: f4ecc298a501940c
-  R-02: 5871bc95b5778565
 ---
 # D-05 · OSS Foundation: Asset Model, Trust, Runtime JS & Hermetic Project
 
-> Crystallizes the open-source `0.1` foundation verdicts (Wayfinder Tickets 05–09, `R-02` empirical probe, and `M2-C` Vite 8 + Lightning CSS toolchain convergence) on top of `P-01`, `D-02`, `D-03`, and `R-02` (`phase: stone`, zero open holes).
+> Crystallizes the open-source `0.1` foundation verdicts (Wayfinder Tickets 05–09, `R-02` empirical probe, and `M2-C` Vite 8 + Lightning CSS toolchain convergence; `phase: stone`, zero open holes). ^d05f10
+> Upstream basis: [basis:: [[P-01-context-and-boundaries#^p01f10]]] · [basis:: [[D-02-themes-templates-bilingual-assets#^d02f10]]] · [basis:: [[D-03-core-shell-runtime-and-governance#^d03f10]]] · [basis:: [[R-02-vanilla-pipeline-probe#^r02f10]]]
 
 ## Context
 

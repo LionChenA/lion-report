@@ -1,16 +1,12 @@
 ---
 reactor: true
-id: D-02
 kind: decision
 phase: stone
-depends_on: [P-01, R-01]
-ack:
-  P-01: f4ecc298a501940c
-  R-01: 32a6de5baf21b529
 ---
 # D-02 · Pillar 2: Orthogonal Assets, Matrix, Policy Config, Bilingual & Media
 
-> Crystallizes Pillar 2 architecture verdicts (Wayfinder Ticket 03, amended by `D-05` OSS `0.1` hermetic asset, config, modding, and BCP-47 i18n contracts) on top of `P-01` and `R-01`. Governs L1 design tokens, declarative asset kinds, hermetic policy config, bilingual/i18n dictionaries, offline media, and asset resolution.
+> Crystallizes Pillar 2 architecture verdicts (Wayfinder Ticket 03, amended by `D-05` OSS `0.1` hermetic asset, config, modding, and BCP-47 i18n contracts) governing L1 design tokens, declarative asset kinds, hermetic policy config, bilingual/i18n dictionaries, offline media, and asset resolution. ^d02f10
+> Upstream basis: [basis:: [[P-01-context-and-boundaries#^p01f10]]] · [basis:: [[R-01-node24-empirical-probe#^r01f10]]]
 
 ## Context & Pillar Scope
 
@@ -33,21 +29,26 @@ Build-affecting policy stays configurable through a `.strict()` `ReportConfig` m
 
 ## Verdict 3 · BCP-47 i18n, `--alt` Bilingual Merge & Offline Media Sandbox
 
-All language fields use canonical BCP-47 tags (`Intl.getCanonicalLocales()`, default `"en"`), backed by flat `locales/<bcp47>.json` dictionaries (`en` + `zh` in `0.1`) that drive report chrome strictly from document `lang` while CLI/Workbench UI follows non-output `uiLang`. Dual-file `build a.mdx --alt b.mdx` requires two distinct canonical tags and merges `[data-lang-pane]` subtrees with language-prefixed heading IDs and the `lang-toggle` L1 behavior. Local relative-path media (`.png`, `.jpg`/`.jpeg`, `.webp`, `.gif`, `.svg`) are statically scanned for unsafe SVG constructs and inlined as `data:` URIs, while optional Cordis `codeBlock` chart plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) emit Guard-sanitized, ID-namespaced (`lr-svg-<index>-*`) static inline `<svg>` binding `DESIGN.md` CSS custom properties.
+All language fields use canonical BCP-47 tags (`Intl.getCanonicalLocales()`, default `"en"`), backed by flat `locales/<bcp47>.json` dictionaries (`en` + `zh` in `0.1`) that drive report chrome strictly from document `lang` while CLI/Workbench UI follows non-output `uiLang`.
+Dual-file `build a.mdx --alt b.mdx` requires two distinct canonical tags and merges `[data-lang-pane]` subtrees with language-prefixed heading IDs and the `lang-toggle` L1 behavior.
+Local relative-path media (`.png`, `.jpg`/`.jpeg`, `.webp`, `.gif`, `.svg`) are statically scanned for unsafe SVG constructs and inlined as `data:` URIs, while optional Cordis `codeBlock` chart plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) emit Guard-sanitized, ID-namespaced (`lr-svg-<index>-*`) static inline `<svg>` binding `DESIGN.md` CSS custom properties.
 
 ## Verdict 4 · Three-Kind `manifest 0.1` Assets, 4-Tier `AssetResolver` & `lock.json`
 
-Built-in (`assets/`) and vendored (`.lion-report/`) assets follow three declarative kinds (`theme`, `component`, `template`) with fixed-filename allowlists, zero build-time code, and `.strict()` `manifest.json` (`schemaVersion: "0.1"`, `engines` mismatch exiting `2`). `AssetResolver` resolves in 4 hermetic tiers (`CLI path > project .lion-report/ > project-enabled Cordis plugins > built-in assets/`), rejecting same-tier duplicates and requiring `"override": true` for cross-tier overrides. Timestamp-free `.lion-report/lock.json` tracks upstream SHA-256 provenance across `synced`, `customized` (`+local` `<meta>` provenance, protected on `update`), and `local`/`ejected` states.
+Built-in (`assets/`) and vendored (`.lion-report/`) assets follow three declarative kinds (`theme`, `component`, `template`) with fixed-filename allowlists, zero build-time code, and `.strict()` `manifest.json` (`schemaVersion: "0.1"`, `engines` mismatch exiting `2`).
+`AssetResolver` resolves in 4 hermetic tiers (`CLI path > project .lion-report/ > project-enabled Cordis plugins > built-in assets/`), rejecting same-tier duplicates and requiring `"override": true` for cross-tier overrides.
+Timestamp-free `.lion-report/lock.json` tracks upstream SHA-256 provenance across `synced`, `customized` (`+local` `<meta>` provenance, protected on `update`), and `local`/`ejected` states.
 
 ## Rejected Alternatives & Rationale
 
 - **Interleaved single-file `:::lang{zh}` bilingual syntax**: rejected because it clutters prose diffs and introduces non-standard L2 syntax.
 - **Runtime `npx @google/design.md` invocation**: rejected for breaking offline determinism and adding network/process overhead to every build.
 - **Raw author-supplied inline `<svg>` DOM injection**: rejected for untrusted local media because unnamespaced `.svg` files risk script execution and cross-diagram ID collisions (`<img src="data:image/svg+xml;base64,...">` sandboxes local `.svg` media uniformly, whereas explicit Cordis `codeBlock` chart plugins emit Guard-sanitized, ID-prefixed inline `<svg>` so `DESIGN.md` light/dark CSS variables react live).
+
 - **Astro `assetsInlineLimit` / `passthroughImageService()`**: rejected as empirically insufficient under Astro 7 (`R-01`).
 - **Per-key global config fallback**: rejected because unset project keys would leak `~/.config` machine state into build output.
 - **Mermaid, remote webfonts, complex image transcoding in core**: deferred to optional capability plugins (`v0.2+`) per `P-01` and `D-05`.
 
 ## Consequences & Downstream Binding
 
-- Binds `S-02` (`docs/specs/S-02-l1-themes-templates-bilingual-assets.md`) for `src/core/{config,tokens,bilingual,media,assets}`, `locales/`, and `assets/`; `S-02` retains its landed Demo v0 `lattice` anchors until `I-02` M2 code migration lands and re-anchors it.
+- Binds `S-02` (`docs/specs/S-02-l1-themes-templates-bilingual-assets.md`), re-anchored at `lattice` across `src/core/{config,i18n,tokens,bilingual,media,assets,render/css-scope.ts}`, `locales/`, and `assets/{themes,templates}/`.

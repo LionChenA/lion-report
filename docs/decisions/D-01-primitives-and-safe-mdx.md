@@ -1,16 +1,12 @@
 ---
 reactor: true
-id: D-01
 kind: decision
 phase: stone
-depends_on: [P-01, R-01]
-ack:
-  P-01: f4ecc298a501940c
-  R-01: 32a6de5baf21b529
 ---
 # D-01 · Pillar 1: Open Primitives, Controlled MDX Gate & Closed Catalog
 
-> Crystallizes Pillar 1 architecture verdicts (Grill Q2, Q3, Q8 and Wayfinder Ticket 02) on top of `P-01` boundaries and `R-01` Safe MDX empirical constraints. Governs L2 input syntax, L3 safe HTML, and L4 primitive catalog rules independently of visual themes or runtime wiring.
+> Crystallizes Pillar 1 architecture verdicts (Grill Q2, Q3, Q8 and Wayfinder Ticket 02) governing L2 input syntax, L3 safe HTML, and L4 primitive catalog rules independently of visual themes or runtime wiring. ^d01f10
+> Upstream basis: [basis:: [[P-01-context-and-boundaries#^p01f10]]] · [basis:: [[R-01-node24-empirical-probe#^r01f10]]]
 
 ## Context & Pillar Scope
 

@@ -1,16 +1,12 @@
 ---
 reactor: true
-id: D-04
 kind: decision
 phase: stone
-depends_on: [P-01, D-03]
-ack:
-  D-03: aeed6a1f126c4c9d
-  P-01: f4ecc298a501940c
 ---
 # D-04 · Slides: Budgeted Compression, Presets & Plugin/Skill Layering
 
-> Locks the slides verdicts from the 2026-12-13 grill on top of `P-01` boundaries and `D-03` runtime. Governs what a slide is, how information is compressed, and where slide code and skill live.
+> Locks the slides verdicts from the 2026-12-13 grill governing what a slide is, how information is compressed, and where slide code and skill live. ^d04f10
+> Upstream basis: [basis:: [[P-01-context-and-boundaries#^p01f10]]] · [basis:: [[D-03-core-shell-runtime-and-governance#^d03f10]]]
 
 ## Context
 

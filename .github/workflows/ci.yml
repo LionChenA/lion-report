@@ -57,17 +57,13 @@ jobs:
       - name: Verify package tarball & node_modules CLI execution
         run: pnpm pack:verify
 
-      - name: Run git-reactor cohesion check
+      - name: Run reactor closure check
         if: matrix.os == 'ubuntu-latest'
         env:
           REACTOR_AGENT: "1"
         run: |
-          if ! command -v git-reactor >/dev/null 2>&1; then
-            if [ -n "${{ vars.GIT_REACTOR_REPO }}" ]; then
-              cargo install --git "${{ vars.GIT_REACTOR_REPO }}" git-reactor
-            else
-              echo "::notice::git-reactor binary unavailable and vars.GIT_REACTOR_REPO unset; skipping until published"
-              exit 0
-            fi
+          if ! command -v reactor >/dev/null 2>&1; then
+            echo "::notice::reactor binary unavailable; skipping until reactor-ts is published"
+            exit 0
           fi
-          git-reactor check --cohesion
+          reactor check --close
