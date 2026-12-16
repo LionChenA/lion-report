@@ -1,5 +1,3 @@
-import { slugifyHeading } from "../bilingual/index.ts";
-
 export interface SourceRange {
   readonly start: number;
   readonly end: number;
@@ -150,45 +148,4 @@ export function escapeBareBraces(source: string, options?: EscapeBareBracesOptio
     result += !isProtected && (char === "{" || char === "}") ? `\\${char}` : char;
   }
   return result;
-}
-
-export interface HeadingIdOptions {
-  readonly bilingual: boolean | (() => boolean);
-}
-
-interface HastHeadingNode {
-  readonly tagName?: string | undefined;
-}
-
-interface HastVisitContext {
-  readonly data: {
-    readonly astro?: { readonly frontmatter?: Record<string, unknown> } | undefined;
-  };
-  textContent(node: HastHeadingNode): string;
-  setProperty(node: HastHeadingNode, name: string, value: string): void;
-}
-
-export function createHeadingIdHastPlugin(options: HeadingIdOptions): () => unknown {
-  const seenByRender = new WeakMap<object, Map<string, number>>();
-  return () => ({
-    name: "lion-report-heading-ids",
-    element: {
-      filter: ["h2", "h3"],
-      visit(node: HastHeadingNode, ctx: HastVisitContext): void {
-        const astro = ctx.data.astro;
-        if (astro === undefined) return;
-        const rawLang = astro.frontmatter?.["lrLang"];
-        const isBilingual =
-          typeof options.bilingual === "function" ? options.bilingual() : options.bilingual;
-        const langPrefix = isBilingual && typeof rawLang === "string" ? rawLang : undefined;
-        let seen = seenByRender.get(astro);
-        if (seen === undefined) {
-          seen = new Map<string, number>();
-          seenByRender.set(astro, seen);
-        }
-        const id = slugifyHeading(ctx.textContent(node), { langPrefix, seen });
-        ctx.setProperty(node, "id", id);
-      },
-    },
-  });
 }

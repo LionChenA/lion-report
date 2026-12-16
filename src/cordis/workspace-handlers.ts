@@ -68,9 +68,7 @@ export async function runCatalogCommand(input: {
 
   const assetCatalog = await resolveAssetCatalog({
     projectRoot: cwd,
-    disableDefaultBuiltinScan: hooks.assetPacks !== undefined,
     pluginAssetPacks: hooks.assetPacks,
-    pluginAssets: input.report.getPluginAssets(),
     ignoreEngines,
   });
 
@@ -86,9 +84,8 @@ export async function runCatalogCommand(input: {
   const staticPrimitives = (hooks.staticComponents ?? []).map((desc) =>
     primitiveFromStaticDescriptor(desc),
   );
-  const servicePrimitives = input.report.getPluginPrimitives();
 
-  const allPrimitives = [...staticPrimitives, ...servicePrimitives, ...componentPrimitives];
+  const allPrimitives = [...staticPrimitives, ...componentPrimitives];
   const catalog = createReportCatalog(allPrimitives, {
     allowOverrideNames: new Set(allPrimitives.map((def) => def.name)),
   });
@@ -103,6 +100,7 @@ export async function runInitCommand(input: {
   readonly dir?: string | undefined;
   readonly options: InitFlags;
   readonly cwd: string;
+  readonly userConfigDir?: string | undefined;
 }): Promise<string> {
   const startedAt = Date.now();
   const result = await initReportWorkspace({
@@ -110,6 +108,7 @@ export async function runInitCommand(input: {
     template: parseInitTemplate(input.options.template),
     lang: parseLangOption(input.options.lang),
     force: input.options.force === true,
+    userConfigDir: input.userConfigDir,
   });
   const summary = `scaffolded ${result.reportPath} + .lion-report/guide.{zh,en}.mdx (${result.template}, ${result.lang})`;
   if (input.options.json === true) {
@@ -160,9 +159,7 @@ export async function runAssetsCommand(input: {
 
   const catalog = await resolveAssetCatalog({
     projectRoot: cwd,
-    disableDefaultBuiltinScan: hooks.assetPacks !== undefined,
     pluginAssetPacks: hooks.assetPacks,
-    pluginAssets: report.getPluginAssets(),
     ignoreEngines,
   });
   const selected: ResolvedAsset[] = [

@@ -9,7 +9,7 @@ import { resolveAssetCatalog } from "../core/assets/index.ts";
 import { errnoStyleCode } from "../core/build/fs-utils.ts";
 import { checkReport } from "../core/build/preflight.ts";
 import { createBuiltinCatalog, formatCatalogPrompt } from "../core/catalog/index.ts";
-import { loadReportConfigWithMeta } from "../core/config/index.ts";
+import { loadReportConfigWithMeta, loadUserCliPrefs } from "../core/config/index.ts";
 import { LionReportError } from "../core/errors.ts";
 import { inspectSingleFileHtml } from "../core/guard/html-inspect.ts";
 import { canonicalizeBcp47, resolveUiLang } from "../core/i18n/index.ts";
@@ -28,13 +28,13 @@ import {
   materializeShowcaseFiles,
   syncProjectGuideIfPresent,
 } from "../core/showcase/index.ts";
-import type { Diagnostic, PrimitiveDefinition, ReportLang, ResolvedAsset } from "../core/types.ts";
+import type { Diagnostic, ReportLang } from "../core/types.ts";
 import {
   WORKBENCH_CLIENT_PUBLIC_PATH,
   WORKBENCH_EVENT_CSS_UPDATE,
   WORKBENCH_EVENT_PATCH_STATE,
   WORKBENCH_EVENT_SNAPSHOT,
-  createViteWorkbenchEnhancer,
+  injectViteWorkbenchHtml,
   withLocalizedWorkbenchLabels,
 } from "./workbench.ts";
 
@@ -58,8 +58,6 @@ export interface LionReportVitePluginOptions {
   readonly uiLang?: string | undefined;
   readonly noPlayground?: boolean | undefined;
   readonly ignoreEngines?: boolean | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
-  readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
   readonly hooks?: PipelineHooks | undefined;
   readonly pluginHost?: CordisPluginHost | undefined;
 }
@@ -77,7 +75,6 @@ function mergePipelineHooks(base: PipelineHooks, extra?: PipelineHooks): Pipelin
     staticComponents: [...(base.staticComponents ?? []), ...(extra.staticComponents ?? [])],
     styleOptimizers: [...(base.styleOptimizers ?? []), ...(extra.styleOptimizers ?? [])],
     mediaOptimizers: [...(base.mediaOptimizers ?? []), ...(extra.mediaOptimizers ?? [])],
-    devServerEnhancer: extra.devServerEnhancer ?? base.devServerEnhancer,
   };
 }
 
@@ -143,7 +140,7 @@ async function assertExplicitFileExists(
     if (!st.isFile()) {
       throw new LionReportError({
         code: "input-unreadable",
-        exitCode: 2,
+        exitCode: 3,
         message: `Input path is not a regular file: ${abs}`,
         diagnostics: [
           {
@@ -179,15 +176,8 @@ function normalizePatchPayload(raw: unknown): DevWorkbenchStatePatch {
   if (typeof raw !== "object" || raw === null) return {};
   const obj = raw as Record<string, unknown>;
   const rawMode = obj["mode"];
-  const rawSourceMode = obj["sourceMode"];
   const mode: "product" | "guide" | undefined =
-    rawMode === "product" || rawMode === "guide"
-      ? rawMode
-      : rawSourceMode === "product"
-        ? "product"
-        : rawSourceMode === "showcase"
-          ? "guide"
-          : undefined;
+    rawMode === "product" || rawMode === "guide" ? rawMode : undefined;
   return {
     mode,
     theme: typeof obj["theme"] === "string" && obj["theme"].length > 0 ? obj["theme"] : undefined,
@@ -214,7 +204,7 @@ export async function createLionReportVitePlugin(
 ): Promise<{
   readonly plugin: Plugin;
   readonly projectRoot: string;
-  readonly toolbarEnabled: boolean;
+  readonly workbenchEnabled: boolean;
   dispose(): Promise<void>;
 }> {
   const callerCwd = process.cwd();
@@ -226,10 +216,12 @@ export async function createLionReportVitePlugin(
   );
   const configPath =
     options.configPath === undefined ? undefined : resolve(callerCwd, options.configPath);
-  const toolbarEnabled = options.noPlayground !== true;
+  const workbenchEnabled = options.noPlayground !== true;
+  const userPrefs = await loadUserCliPrefs(options.userConfigDir);
   const uiLang = resolveUiLang({
     cliUiLang: options.uiLang,
     envUiLang: process.env["LION_REPORT_LANG"],
+    userPrefUiLang: userPrefs.uiLang,
   });
 
   const ownsHost = options.pluginHost === undefined;
@@ -238,11 +230,8 @@ export async function createLionReportVitePlugin(
     new (await import("../cordis/plugin-host.ts")).CordisPluginHost({
       projectRoot,
       builtinAssetsDir: options.builtinAssetsDir,
-      devMode: true,
-      noPlayground: !toolbarEnabled,
     });
 
-  const defaultEnhancer = createViteWorkbenchEnhancer();
   let tempShowcaseDir: string | undefined;
 
   let activeMode: "product" | "guide" = entryPath !== undefined ? "product" : "guide";
@@ -280,8 +269,6 @@ export async function createLionReportVitePlugin(
 
   async function ensureGuideEntryPaths(
     mergedHooks: PipelineHooks,
-    mergedAssets: readonly ResolvedAsset[],
-    mergedPrimitives: readonly PrimitiveDefinition[],
   ): Promise<{ readonly primaryPath: string; readonly secondaryPath: string }> {
     const projectLionDir = join(projectRoot, ".lion-report");
     const existingZh = join(projectLionDir, GUIDE_ZH_FILENAME);
@@ -292,8 +279,6 @@ export async function createLionReportVitePlugin(
         projectRoot,
         builtinAssetsDir: options.builtinAssetsDir,
         configPath,
-        pluginAssets: mergedAssets,
-        pluginPrimitives: mergedPrimitives,
         hooks: mergedHooks,
         ignoreEngines: options.ignoreEngines,
         template: overrideTemplate,
@@ -316,8 +301,6 @@ export async function createLionReportVitePlugin(
       projectRoot,
       builtinAssetsDir: options.builtinAssetsDir,
       configPath,
-      pluginAssets: mergedAssets,
-      pluginPrimitives: mergedPrimitives,
       hooks: mergedHooks,
       ignoreEngines: options.ignoreEngines,
       template: overrideTemplate,
@@ -348,21 +331,11 @@ export async function createLionReportVitePlugin(
 
       const mergedHooks = mergePipelineHooks(host.getHooks(), options.hooks);
       activeHooks = mergedHooks;
-      const mergedAssets: readonly ResolvedAsset[] = [
-        ...host.getPluginAssets(),
-        ...(options.pluginAssets ?? []),
-      ];
-      const mergedPrimitives: readonly PrimitiveDefinition[] = [
-        ...host.getPluginPrimitives(),
-        ...(options.pluginPrimitives ?? []),
-      ];
 
       await syncProjectGuideIfPresent({
         projectRoot,
         builtinAssetsDir: options.builtinAssetsDir,
         configPath,
-        pluginAssets: mergedAssets,
-        pluginPrimitives: mergedPrimitives,
         hooks: mergedHooks,
         ignoreEngines: options.ignoreEngines,
       });
@@ -370,7 +343,7 @@ export async function createLionReportVitePlugin(
       let targetEntry: string;
       let targetAlt: string | undefined;
       if (activeMode === "guide" || entryPath === undefined) {
-        const guidePaths = await ensureGuideEntryPaths(mergedHooks, mergedAssets, mergedPrimitives);
+        const guidePaths = await ensureGuideEntryPaths(mergedHooks);
         targetEntry = guidePaths.primaryPath;
         targetAlt = guidePaths.secondaryPath;
       } else {
@@ -381,7 +354,6 @@ export async function createLionReportVitePlugin(
           overrideLang !== undefined &&
           overrideLang !== options.lang
         ) {
-          // If bilingual product pair is active and user selected the alt language, swap primary/alt panes cleanly
           const probe = await checkReport({
             entryPath: targetEntry,
             altPath: targetAlt,
@@ -390,8 +362,6 @@ export async function createLionReportVitePlugin(
             configPath,
             projectRoot,
             builtinAssetsDir: options.builtinAssetsDir,
-            pluginAssets: mergedAssets,
-            pluginPrimitives: mergedPrimitives,
             hooks: mergedHooks,
             ignoreEngines: options.ignoreEngines,
           });
@@ -411,8 +381,6 @@ export async function createLionReportVitePlugin(
         configPath,
         projectRoot,
         builtinAssetsDir: options.builtinAssetsDir,
-        pluginAssets: mergedAssets,
-        pluginPrimitives: mergedPrimitives,
         hooks: mergedHooks,
         ignoreEngines: options.ignoreEngines,
       });
@@ -456,7 +424,7 @@ export async function createLionReportVitePlugin(
         if (currentPureHtml.length === 0) {
           currentPureHtml = buildFallbackErrorShellHtml(allDiagnostics, uiLang);
         }
-        if (broadcast && activeServer !== undefined) {
+        if (broadcast && activeServer !== undefined && workbenchEnabled) {
           activeServer.ws.send({
             type: "custom",
             event: WORKBENCH_EVENT_SNAPSHOT,
@@ -479,7 +447,7 @@ export async function createLionReportVitePlugin(
       lastHadError = false;
 
       if (broadcast && activeServer !== undefined) {
-        if (isCssOnlyChange && toolbarEnabled) {
+        if (isCssOnlyChange && workbenchEnabled) {
           activeServer.ws.send({
             type: "custom",
             event: WORKBENCH_EVENT_CSS_UPDATE,
@@ -495,7 +463,7 @@ export async function createLionReportVitePlugin(
             data: nextSnapshot,
           });
         } else {
-          if (toolbarEnabled) {
+          if (workbenchEnabled) {
             activeServer.ws.send({
               type: "custom",
               event: WORKBENCH_EVENT_SNAPSHOT,
@@ -520,7 +488,6 @@ export async function createLionReportVitePlugin(
               },
             ];
 
-      // Refresh catalog metadata best-effort even when MDX body fails Gate so workbench stays accurate
       let fallbackThemes = currentSnapshot.availableThemes;
       let fallbackTemplates = currentSnapshot.availableTemplates;
       try {
@@ -528,7 +495,6 @@ export async function createLionReportVitePlugin(
           projectRoot,
           builtinAssetsDir: options.builtinAssetsDir,
           pluginAssetPacks: activeHooks.assetPacks,
-          pluginAssets: [...host.getPluginAssets(), ...(options.pluginAssets ?? [])],
           ignoreEngines: true,
         });
         const th = [...cat.themes.values()].map((a) => a.shortName).sort();
@@ -552,7 +518,7 @@ export async function createLionReportVitePlugin(
         currentPureHtml = buildFallbackErrorShellHtml(diagnostics, uiLang);
       }
 
-      if (broadcast && activeServer !== undefined) {
+      if (broadcast && activeServer !== undefined && workbenchEnabled) {
         activeServer.ws.send({
           type: "custom",
           event: WORKBENCH_EVENT_SNAPSHOT,
@@ -575,7 +541,6 @@ export async function createLionReportVitePlugin(
           try {
             await host.reloadLocalPlugin(pluginPath);
           } catch (err) {
-            // Surface plugin reload error as workbench diagnostic without crashing dev loop
             const diag: Diagnostic = {
               severity: "error",
               code: err instanceof LionReportError ? err.code : "plugin-invalid",
@@ -587,11 +552,13 @@ export async function createLionReportVitePlugin(
               ...currentSnapshot,
               diagnostics: [diag],
             });
-            activeServer?.ws.send({
-              type: "custom",
-              event: WORKBENCH_EVENT_SNAPSHOT,
-              data: currentSnapshot,
-            });
+            if (workbenchEnabled) {
+              activeServer?.ws.send({
+                type: "custom",
+                event: WORKBENCH_EVENT_SNAPSHOT,
+                data: currentSnapshot,
+              });
+            }
           }
         }
         await runCompileCycle(true);
@@ -678,22 +645,9 @@ export async function createLionReportVitePlugin(
     transformIndexHtml: {
       order: "post",
       handler(html) {
-        if (!toolbarEnabled) {
-          // Even without workbench UI, widen dev CSP solely so Vite's `/@vite/client` HMR script connects cleanly
-          const enhancer = createViteWorkbenchEnhancer();
-          const widened = enhancer.transformHtml(html, currentSnapshot);
-          return widened
-            .replace(/<lr-dev-workbench[\s\S]*?<\/lr-dev-workbench>/i, "")
-            .replace(
-              new RegExp(
-                `<script\\s+type="module"\\s+src="${WORKBENCH_CLIENT_PUBLIC_PATH}"></script>`,
-                "i",
-              ),
-              "",
-            );
-        }
-        const enhancer = activeHooks.devServerEnhancer ?? defaultEnhancer;
-        return enhancer.transformHtml(html, currentSnapshot);
+        return injectViteWorkbenchHtml(html, currentSnapshot, {
+          includeWorkbenchUi: workbenchEnabled,
+        });
       },
     },
 
@@ -815,13 +769,13 @@ export async function createLionReportVitePlugin(
   return {
     plugin,
     projectRoot,
-    toolbarEnabled,
+    workbenchEnabled,
     dispose: disposeResources,
   };
 }
 
 /**
- * Synchronous/Promise-returning Vite plugin factory for `vite.config.ts` consumers:
+ * Vite plugin factory for `vite.config.ts` consumers:
  * `import { lionReport } from "lion-report/vite";`
  */
 export async function lionReport(options: LionReportVitePluginOptions = {}): Promise<Plugin> {

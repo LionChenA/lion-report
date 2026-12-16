@@ -12,6 +12,7 @@ import {
   formatCliJsonEnvelope,
 } from "../cordis/index.ts";
 import type { CliIo } from "../cordis/index.ts";
+import { loadUserCliPrefs } from "../core/config/index.ts";
 import { resolveUiLang } from "../core/i18n/index.ts";
 import { LionReportError } from "../core/index.ts";
 import type { Diagnostic, ExitCode } from "../core/index.ts";
@@ -50,9 +51,11 @@ export async function runCli(argv: readonly string[], io: CliIo = {}): Promise<E
   let uiLang = "en";
 
   try {
+    const userPrefs = await loadUserCliPrefs(io.userConfigDir);
     uiLang = resolveUiLang({
       cliUiLang: extractRawUiLangArg(argv),
       envUiLang: process.env["LION_REPORT_LANG"],
+      userPrefUiLang: userPrefs.uiLang,
     });
 
     const ctx = new Context();

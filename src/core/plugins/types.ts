@@ -1,8 +1,7 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Diagnostic, PrimitiveKind, SlotRule } from "../types.ts";
 
 /**
- * Pure Vanilla extension hook contracts for the `lion-report` compiler & dev server.
+ * Pure Vanilla extension hook contracts for the `lion-report` compiler.
  * Zero `cordis` imports (`Core-Shell 1A` invariant): both `src/cordis/` plugins and
  * `src/bin/vanilla.ts` assemble immutable `PipelineHooks` snapshots over these types.
  */
@@ -130,27 +129,9 @@ export interface DevWorkbenchSnapshot {
 
 export interface DevWorkbenchStatePatch {
   readonly mode?: "product" | "guide" | undefined;
-  readonly sourceMode?: "product" | "showcase" | undefined;
   readonly theme?: string | undefined;
   readonly template?: string | undefined;
   readonly lang?: string | undefined;
-}
-
-export interface DevServerEnhancerContext {
-  getSnapshot(): DevWorkbenchSnapshot;
-  applyStatePatch(patch: DevWorkbenchStatePatch): Promise<DevWorkbenchSnapshot>;
-}
-
-export interface DevServerEnhancer {
-  readonly id: string;
-  handleRequest(
-    req: IncomingMessage,
-    res: ServerResponse,
-    ctx: DevServerEnhancerContext,
-  ): Promise<boolean> | boolean;
-  transformHtml(pureHtml: string, snapshot: DevWorkbenchSnapshot): string;
-  broadcastReload(snapshot: DevWorkbenchSnapshot): void;
-  dispose(): void;
 }
 
 export interface PipelineHooks {
@@ -161,5 +142,4 @@ export interface PipelineHooks {
   readonly staticComponents?: readonly StaticComponentDescriptor[] | undefined;
   readonly styleOptimizers?: readonly StyleOptimizer[] | undefined;
   readonly mediaOptimizers?: readonly MediaOptimizer[] | undefined;
-  readonly devServerEnhancer?: DevServerEnhancer | undefined;
 }

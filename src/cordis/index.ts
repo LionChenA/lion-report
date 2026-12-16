@@ -10,8 +10,6 @@ export { builtinKatexPlugin, BuiltinKatexConfigSchema } from "./plugins/builtin-
 export type { BuiltinKatexPluginConfig } from "./plugins/builtin-katex.ts";
 export { cliCommandsPlugin } from "./plugins/cli-commands.ts";
 export type { CliCommandsPluginConfig } from "./plugins/cli-commands.ts";
-export { devWorkbenchPlugin, DevWorkbenchConfigSchema } from "./plugins/dev-workbench.ts";
-export type { DevWorkbenchPluginConfig } from "./plugins/dev-workbench.ts";
 export { registerReportCommands } from "./commands.ts";
 export type { CliIo } from "./commands.ts";
 export {

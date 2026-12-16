@@ -44,8 +44,6 @@ export interface ResolveBuildAssetsInput {
   readonly entryDir: string;
   readonly projectRoot?: string | undefined;
   readonly builtinAssetsDir?: string | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
-  readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
   readonly hooks?: PipelineHooks | undefined;
   readonly ignoreEngines?: boolean | undefined;
 }
@@ -111,10 +109,7 @@ export async function resolveBuildAssets(
     cliThemePath,
     projectRoot: input.projectRoot,
     builtinAssetsDir: input.builtinAssetsDir,
-    disableDefaultBuiltinScan:
-      input.hooks?.assetPacks !== undefined && input.builtinAssetsDir === undefined,
     pluginAssetPacks: input.hooks?.assetPacks,
-    pluginAssets: input.pluginAssets,
     ignoreEngines: input.ignoreEngines,
   });
 
@@ -218,12 +213,7 @@ export async function resolveBuildAssets(
     return def;
   });
 
-  const pluginPrimitives = input.pluginPrimitives ?? [];
-  const allPrimitives = [
-    ...staticPluginPrimitives,
-    ...pluginPrimitives,
-    ...resolvedComponentPrimitives,
-  ];
+  const allPrimitives = [...staticPluginPrimitives, ...resolvedComponentPrimitives];
   const allowOverrideNames = new Set(allPrimitives.map((def) => def.name));
   const catalog = createReportCatalog(allPrimitives, { allowOverrideNames });
 

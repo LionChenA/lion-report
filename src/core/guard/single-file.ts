@@ -41,7 +41,7 @@ export async function guardSingleFile(
         diagnostics,
         TAG_INVENTORY,
         `output inventory must be exactly [index.html], found ${listing}`,
-        "Astro must inline everything into one index.html; no companion .js/.css/image/font/sourcemap file may remain.",
+        "The report compiler must inline everything into one index.html; no companion .js/.css/image/font/sourcemap file may remain.",
       );
     }
     if (files.includes("index.html")) {

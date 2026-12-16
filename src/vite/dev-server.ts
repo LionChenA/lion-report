@@ -11,7 +11,7 @@ export interface StartDevServerOptions extends LionReportVitePluginOptions {
 export interface DevServerHandle {
   readonly url: string;
   readonly port: number;
-  readonly toolbarEnabled: boolean;
+  readonly workbenchEnabled: boolean;
   stop(): Promise<void>;
 }
 
@@ -57,7 +57,7 @@ export async function startDevServer(
   return {
     url,
     port: actualPort,
-    toolbarEnabled: created.toolbarEnabled,
+    workbenchEnabled: created.workbenchEnabled,
     async stop(): Promise<void> {
       if (stopped) return;
       stopped = true;

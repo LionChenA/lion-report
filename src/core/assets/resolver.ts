@@ -40,12 +40,8 @@ export interface AssetResolverOptions {
   readonly cliTemplatePath?: string | undefined;
   readonly cliComponentPath?: string | undefined;
   readonly projectRoot?: string | undefined;
-  readonly pluginAssetsDir?: string | undefined;
   readonly pluginAssetPacks?: readonly PluginAssetContribution[] | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
   readonly builtinAssetsDir?: string | undefined;
-  /** When true (and `builtinAssetsDir` is unset), Tier 4 loads solely from `tier: 4` `pluginAssetPacks`. */
-  readonly disableDefaultBuiltinScan?: boolean | undefined;
   readonly protectedComponentNames?: ReadonlySet<string> | undefined;
   readonly ignoreEngines?: boolean | undefined;
 }
@@ -346,7 +342,7 @@ async function resolveCliTheme(
 
 /**
  * Hermetic 4-tier `AssetResolver` (`D-05` Verdict 5 / Ticket 10 Seam 3):
- * `1: CLI explicit path` > `2: project .lion-report/` > `3: Cordis plugin assets` > `4: built-in assets/`.
+ * `1: CLI explicit path` > `2: project .lion-report/` > `3: Cordis plugin asset packs` > `4: built-in assets/`.
  * Never reads `~/.config/lion-report/`.
  */
 export async function resolveAssetCatalog(
@@ -385,11 +381,9 @@ export async function resolveAssetCatalog(
 
   const tier4Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier === 4);
   const tier3Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier !== 4);
-  const shouldScanBuiltinDir =
-    options.builtinAssetsDir !== undefined ||
-    (!options.disableDefaultBuiltinScan && tier4Packs.length === 0);
+  const shouldScanBuiltinDir = options.builtinAssetsDir !== undefined || tier4Packs.length === 0;
 
-  // Tier 4: Built-in `assets/` (via `builtinAssetsPlugin` Tier-4 packs or standalone Vanilla scan)
+  // Tier 4: Built-in `assets/` (via `builtinAssetsPlugin` Tier-4 packs or default built-in scan)
   if (shouldScanBuiltinDir) {
     for (const [kind, subDir] of [
       ["theme", "themes"],
@@ -421,22 +415,6 @@ export async function resolveAssetCatalog(
   }
 
   // Tier 3: Cordis external plugin asset packs
-  if (options.pluginAssetsDir !== undefined) {
-    for (const [kind, subDir] of [
-      ["theme", "themes"],
-      ["template", "templates"],
-      ["component", "components"],
-    ] as const) {
-      const assets = await scanAssetKindContainer({
-        containerDir: join(options.pluginAssetsDir, subDir),
-        expectedKind: kind,
-        tier: 3,
-        ignoreEngines: options.ignoreEngines,
-        warnings,
-      });
-      for (const asset of assets) registerAny(asset);
-    }
-  }
   for (const pack of tier3Packs) {
     const loaded = await loadValidatedAssetDirectory({
       dirPath: pack.dirPath,
@@ -447,9 +425,6 @@ export async function resolveAssetCatalog(
       warnings,
     });
     if (loaded !== undefined) registerAny(loaded);
-  }
-  for (const preResolved of options.pluginAssets ?? []) {
-    registerAny({ ...preResolved, tier: 3 });
   }
 
   // Tier 2: Project `.lion-report/{themes,templates,components}/`

@@ -32,12 +32,7 @@ export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[]
       "unified",
       "remark-parse",
       "remark-gfm",
-      "remark-frontmatter",
       "remark-mdx",
-      "remark-rehype",
-      "rehype-stringify",
-      "hast-util-to-html",
-      "vfile",
       "liquidjs",
       "ajv",
       "parse5",
@@ -140,11 +135,7 @@ export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[]
     description:
       "Vite 8 HMR dev server, Shadow DOM <lr-dev-workbench> & Lightning CSS AST scoping/minification toolchain",
     ownedPackages: ["vite", "lightningcss"],
-    ownedPaths: [
-      "dist/vite",
-      "dist/cordis/plugins/dev-workbench.js",
-      "dist/cordis/plugins/dev-workbench.d.ts",
-    ],
+    ownedPaths: ["dist/vite"],
   },
 ] as const;
 

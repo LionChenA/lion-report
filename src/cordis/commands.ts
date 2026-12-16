@@ -108,7 +108,9 @@ export function registerReportCommands(
     })
     .option("--force", "Overwrite existing scaffold files")
     .option("--json", "Emit JSON envelope")
-    .action(({ options }, dir) => runInitCommand({ dir, options, cwd }));
+    .action(({ options }, dir) =>
+      runInitCommand({ dir, options, cwd, userConfigDir: io.userConfigDir }),
+    );
 
   cli
     .command("assets [kind]", "List resolved assets across 4 tiers")

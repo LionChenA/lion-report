@@ -19,6 +19,7 @@ export interface CliIo {
   readonly stdout?: ((chunk: string) => void) | undefined;
   readonly stderr?: ((chunk: string) => void) | undefined;
   readonly cwd?: string | undefined;
+  readonly userConfigDir?: string | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -125,7 +126,6 @@ export function resolveEffectiveHooks(
     staticComponents: serviceHooks.staticComponents,
     styleOptimizers: serviceHooks.styleOptimizers,
     mediaOptimizers: serviceHooks.mediaOptimizers,
-    devServerEnhancer: serviceHooks.devServerEnhancer,
   };
 }
 
@@ -185,8 +185,6 @@ export async function runBuildCommand(input: {
     projectRoot: cwd,
     ignoreEngines,
     hooks: resolveEffectiveHooks(config, report, host),
-    pluginAssets: report.getPluginAssets(),
-    pluginPrimitives: report.getPluginPrimitives(),
   });
   const summary = `${result.outputPath} (${String(result.bytes)} B, ${result.lang}, ${result.theme}/${result.template})`;
   if (options.json === true) {
@@ -238,8 +236,6 @@ export async function runCheckCommand(input: {
     projectRoot: cwd,
     ignoreEngines,
     hooks: resolveEffectiveHooks(config, report, host),
-    pluginAssets: report.getPluginAssets(),
-    pluginPrimitives: report.getPluginPrimitives(),
   });
   const summary = `${entryPath} (${result.lang}, ${result.theme}/${result.template}, ${String(result.diagnostics.length)} warning(s))`;
   if (options.json === true) {
@@ -280,17 +276,16 @@ export async function runDevCommand(input: {
     template: options.template,
     lang: parseLangOption(options.lang),
     uiLang: options.uiLang,
+    userConfigDir: io.userConfigDir,
     ignoreEngines: options.ignoreEngines === true,
     configPath: resolveMaybe(cwd, options.config),
     noPlayground: options.noPlayground === true,
     projectRoot: cwd,
     pluginHost: host,
     hooks: host === undefined ? report.toPipelineHooks() : undefined,
-    pluginAssets: host === undefined ? report.getPluginAssets() : undefined,
-    pluginPrimitives: host === undefined ? report.getPluginPrimitives() : undefined,
   });
   try {
-    const info = handle.toolbarEnabled ? `${handle.url} (Dev Workbench)` : handle.url;
+    const info = handle.workbenchEnabled ? `${handle.url} (Dev Workbench)` : handle.url;
     writeStdout(`${formatCliSuccessText("dev", info)}\n`);
     if (options.open === true) {
       openBrowser(handle.url);

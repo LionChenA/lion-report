@@ -6,16 +6,10 @@ import { Context, ValidationError } from "cordis";
 import type { Component, Fiber } from "cordis";
 import { LionReportError } from "../core/errors.ts";
 import type { PipelineHooks } from "../core/plugins/types.ts";
-import type {
-  Diagnostic,
-  PrimitiveDefinition,
-  ReportConfig,
-  ResolvedAsset,
-} from "../core/types.ts";
+import type { Diagnostic, ReportConfig } from "../core/types.ts";
 import { builtinAssetsPlugin } from "./plugins/builtin-assets.ts";
 import { builtinKatexPlugin } from "./plugins/builtin-katex.ts";
 import { builtinShikiPlugin } from "./plugins/builtin-shiki.ts";
-import { devWorkbenchPlugin } from "./plugins/dev-workbench.ts";
 import { ReportService } from "./service.ts";
 
 export type PluginModuleLoader = (
@@ -28,8 +22,6 @@ export interface CordisPluginHostOptions {
   readonly ctx?: Context | undefined;
   readonly report?: ReportService | undefined;
   readonly builtinAssetsDir?: string | undefined;
-  readonly devMode?: boolean | undefined;
-  readonly noPlayground?: boolean | undefined;
   readonly moduleLoader?: PluginModuleLoader | undefined;
 }
 
@@ -226,9 +218,9 @@ function mapCordisMountError(err: unknown, rawSpec: string): never {
 }
 
 /**
- * Manages the full Cordis 4 `ctx.use()` lifecycle for built-in capabilities (`builtinAssetsPlugin`,
- * `builtinShikiPlugin`, `builtinKatexPlugin`, dev-only `devWorkbenchPlugin`) and external
- * `config.plugins[]` entries with transactional `report.batch()` Fiber hot-reload.
+ * Manages the Cordis 4 `ctx.use()` lifecycle for built-in compiler capabilities
+ * (`builtinAssetsPlugin`, `builtinShikiPlugin`, `builtinKatexPlugin`) and external
+ * `config.plugins[]` entries with transactional `report.batch()` hot-reload.
  */
 export class CordisPluginHost {
   readonly ctx: Context;
@@ -237,8 +229,6 @@ export class CordisPluginHost {
   private readonly ownsContext: boolean;
   private readonly projectRoot: string;
   private readonly builtinAssetsDir?: string | undefined;
-  private readonly devMode: boolean;
-  private readonly noPlayground: boolean;
   private moduleLoader?: PluginModuleLoader | undefined;
   private reloadCounter = 0;
 
@@ -246,7 +236,6 @@ export class CordisPluginHost {
   private builtinShikiFiber?: Fiber | undefined;
   private builtinKatexFiber?: Fiber | undefined;
   private activeKatexMode?: "htmlAndMathml" | "mathml" | undefined;
-  private devWorkbenchFiber?: Fiber | undefined;
 
   private readonly externalPlugins = new Map<string, MountedExternalPlugin>();
 
@@ -256,8 +245,6 @@ export class CordisPluginHost {
     this.ctx = options.ctx ?? new Context();
     this.report = options.report ?? new ReportService(this.ctx);
     this.builtinAssetsDir = options.builtinAssetsDir;
-    this.devMode = options.devMode === true;
-    this.noPlayground = options.noPlayground === true;
     this.moduleLoader = options.moduleLoader;
   }
 
@@ -343,15 +330,13 @@ export class CordisPluginHost {
   }
 
   /**
-   * Synchronizes all built-in and `config.plugins[]` Cordis Fibers with `config` inside a single
-   * `report.batch()` transaction.
+   * Synchronizes all built-in compiler plugins and `config.plugins[]` entries with `config`
+   * inside a single `report.batch()` transaction.
    */
   async syncWithConfig(config: ReportConfig): Promise<void> {
     const desiredExternal = this.normalizeConfigPlugins(config);
     const desiredKeys = new Set(desiredExternal.map((e) => e.key));
 
-    // Pre-import any newly added plugins before mutating active Fibers so missing/broken modules
-    // fail cleanly without tearing down healthy state first.
     const preloadedComponents = new Map<string, Component>();
     for (const entry of desiredExternal) {
       if (!this.externalPlugins.has(entry.key)) {
@@ -394,17 +379,7 @@ export class CordisPluginHost {
         this.activeKatexMode = undefined;
       }
 
-      // 4. Dev-only Workbench (`devMode && !noPlayground`)
-      if (this.devMode && !this.noPlayground) {
-        if (this.devWorkbenchFiber === undefined) {
-          this.devWorkbenchFiber = await this.ctx.use(devWorkbenchPlugin, {});
-        }
-      } else if (this.devWorkbenchFiber !== undefined) {
-        await this.devWorkbenchFiber.dispose();
-        this.devWorkbenchFiber = undefined;
-      }
-
-      // 5. Dispose removed external plugins
+      // 4. Dispose removed external plugins
       for (const [key, mounted] of [...this.externalPlugins.entries()]) {
         if (!desiredKeys.has(key)) {
           await mounted.fiber.dispose();
@@ -412,7 +387,7 @@ export class CordisPluginHost {
         }
       }
 
-      // 6. Update or mount external `config.plugins[]`
+      // 5. Update or mount external `config.plugins[]`
       for (const entry of desiredExternal) {
         const existing = this.externalPlugins.get(entry.key);
         if (existing !== undefined) {
@@ -437,9 +412,9 @@ export class CordisPluginHost {
   }
 
   /**
-   * Reloads a local on-disk Cordis plugin module edited during `dev`, swapping its Fiber atomically
-   * inside `report.batch()` so old `ctx.effect()` registrations are disposed and new ones acquired
-   * in a single coalesced cycle.
+   * Reloads a local on-disk Cordis plugin module edited during `dev`, swapping its instance
+   * atomically inside `report.batch()` so old `ctx.effect()` registrations are disposed and new
+   * ones acquired in a single coalesced cycle.
    */
   async reloadLocalPlugin(changedFilePath: string): Promise<boolean> {
     const absTarget = resolve(changedFilePath);
@@ -494,14 +469,6 @@ export class CordisPluginHost {
     return this.report.toPipelineHooks();
   }
 
-  getPluginAssets(): readonly ResolvedAsset[] {
-    return this.report.getPluginAssets();
-  }
-
-  getPluginPrimitives(): readonly PrimitiveDefinition[] {
-    return this.report.getPluginPrimitives();
-  }
-
   async dispose(): Promise<void> {
     if (this.ownsContext) {
       await this.ctx.fiber.dispose();
@@ -513,11 +480,9 @@ export class CordisPluginHost {
         await mounted.fiber.dispose();
       }
       this.externalPlugins.clear();
-      await this.devWorkbenchFiber?.dispose();
       await this.builtinKatexFiber?.dispose();
       await this.builtinShikiFiber?.dispose();
       await this.builtinAssetsFiber?.dispose();
-      this.devWorkbenchFiber = undefined;
       this.builtinKatexFiber = undefined;
       this.builtinShikiFiber = undefined;
       this.builtinAssetsFiber = undefined;

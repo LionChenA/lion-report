@@ -14,7 +14,6 @@ import { createShikiCodeBlockRenderer, isPlainTextCodeFence } from "../plugins/s
 import type { CodeBlockRenderer, PipelineHooks } from "../plugins/types.ts";
 import type {
   Diagnostic,
-  PrimitiveDefinition,
   ReportCatalog,
   ReportConfig,
   ReportFrontmatter,
@@ -38,10 +37,7 @@ export interface CheckReportOptions {
   readonly toc?: boolean | undefined;
   readonly configPath?: string | undefined;
   readonly projectRoot?: string | undefined;
-  readonly userConfigDir?: string | undefined;
   readonly builtinAssetsDir?: string | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
-  readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
   readonly hooks?: PipelineHooks | undefined;
   readonly ignoreEngines?: boolean | undefined;
 }
@@ -197,8 +193,6 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     entryDir,
     projectRoot: resolvedProjectRoot,
     builtinAssetsDir: options.builtinAssetsDir,
-    pluginAssets: options.pluginAssets,
-    pluginPrimitives: options.pluginPrimitives,
     hooks,
     ignoreEngines: options.ignoreEngines,
   });

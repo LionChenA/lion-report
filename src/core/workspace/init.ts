@@ -95,14 +95,13 @@ export async function initReportWorkspace(
   options: InitReportWorkspaceOptions = {},
 ): Promise<InitReportWorkspaceResult> {
   const targetDir = resolve(options.targetDir ?? process.cwd());
-  const userPrefs =
-    options.userConfigDir !== undefined ? await loadUserCliPrefs(options.userConfigDir) : undefined;
+  const userPrefs = await loadUserCliPrefs(options.userConfigDir);
   const template: InitTemplateName =
-    options.template ?? (userPrefs?.init?.template === "research" ? "research" : "brief");
+    options.template ?? (userPrefs.init?.template === "research" ? "research" : "brief");
   const lang: ReportLang = canonicalizeBcp47(
-    options.lang ?? userPrefs?.init?.lang ?? DEFAULT_REPORT_LANG,
+    options.lang ?? userPrefs.init?.lang ?? DEFAULT_REPORT_LANG,
   );
-  const theme = userPrefs?.init?.theme ?? "editorial";
+  const theme = userPrefs.init?.theme ?? "editorial";
   const force = options.force ?? false;
 
   const reportPath = join(targetDir, "report.mdx");

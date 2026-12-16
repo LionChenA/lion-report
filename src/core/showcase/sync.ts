@@ -20,11 +20,8 @@ export const SHOWCASE_SVG_FILENAME = "showcase.svg";
 
 export interface BuildProjectShowcaseOptions {
   readonly projectRoot?: string | undefined;
-  readonly userConfigDir?: string | undefined;
   readonly builtinAssetsDir?: string | undefined;
   readonly configPath?: string | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
-  readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
   readonly hooks?: PipelineHooks | undefined;
   readonly ignoreEngines?: boolean | undefined;
   readonly template?: string | undefined;
@@ -94,18 +91,14 @@ export async function buildProjectShowcaseBundle(
   const assetCatalog = await resolveAssetCatalog({
     projectRoot,
     builtinAssetsDir: options.builtinAssetsDir,
-    disableDefaultBuiltinScan:
-      options.hooks?.assetPacks !== undefined && options.builtinAssetsDir === undefined,
     pluginAssetPacks: options.hooks?.assetPacks,
-    pluginAssets: options.pluginAssets,
     ignoreEngines: options.ignoreEngines,
   });
   const componentPrimitives = await loadComponentAssetPrimitives(assetCatalog.components);
   const staticPluginPrimitives = (options.hooks?.staticComponents ?? []).map((desc) =>
     primitiveFromStaticDescriptor(desc),
   );
-  const pluginPrimitives = options.pluginPrimitives ?? [];
-  const allPrimitives = [...staticPluginPrimitives, ...pluginPrimitives, ...componentPrimitives];
+  const allPrimitives = [...staticPluginPrimitives, ...componentPrimitives];
   const allowOverrideNames = new Set(allPrimitives.map((def) => def.name));
   const catalog = createReportCatalog(allPrimitives, { allowOverrideNames });
   return generateShowcaseBundle({
