@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,9 +32,25 @@ let savedEnv: readonly [string, string | undefined, string | undefined];
 
 const cliCap = (
   cwd: string,
-): { stdout: string[]; io: { cwd: string; stdout: (c: string) => void; stderr: () => void } } => {
+): {
+  stdout: string[];
+  io: {
+    cwd: string;
+    userConfigDir: string;
+    stdout: (c: string) => void;
+    stderr: () => void;
+  };
+} => {
   const stdout: string[] = [];
-  return { stdout, io: { cwd, stdout: (c) => stdout.push(c), stderr: () => undefined } };
+  return {
+    stdout,
+    io: {
+      cwd,
+      userConfigDir: join(cwd, "no-user"),
+      stdout: (c) => stdout.push(c),
+      stderr: () => undefined,
+    },
+  };
 };
 
 beforeEach(async () => {
@@ -75,7 +91,6 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
         template,
         theme,
         projectRoot: workspace,
-        userConfigDir: workspace,
       };
       const runA = await buildReport({ ...shared, outputPath: outA });
       await buildReport({ ...shared, outputPath: outB });
@@ -85,7 +100,7 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
       const htmlA = await readFile(outA, "utf8");
       expect(inspectSingleFileHtml(htmlA)).toEqual([]);
       expect(htmlA).toBe(await readFile(outB, "utf8"));
-      expect(htmlA).toContain(bgHex);
+      expect(htmlA.toLowerCase()).toContain(bgHex.toLowerCase());
       expect(htmlA).toContain("data:image/svg+xml;base64,");
       expect(htmlA).toContain('data-highlight="2"');
       expect(htmlA).toContain("evil.example/x.js");
@@ -117,7 +132,6 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
       template: "research",
       theme: "editorial",
       projectRoot: workspace,
-      userConfigDir: workspace,
     });
     expect(res.guard.ok).toBe(true);
     const html = await readFile(outPath, "utf8");
@@ -126,7 +140,7 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
     expect(html).not.toContain('<details class="lr-toc-mobile"');
   }, 120_000);
 
-  it("compiles a dual-file --alt bilingual report via CLI with prefixed IDs and 2 scripts", async () => {
+  it("compiles a dual-file --alt bilingual report via CLI with prefixed IDs and 2 behavior scripts", async () => {
     const zhPath = join(workspace, "zh.mdx");
     const enPath = join(workspace, "en.mdx");
     await writeFile(zhPath, "---\ntitle: 中文报告\nlang: zh\n---\n\n## 系统概览\n\n内容。\n");
@@ -155,11 +169,11 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
     expect(html).toContain('data-lang-pane="en"');
     expect(html).toContain('id="zh-');
     expect(html).toContain('id="en-');
-    const scripts = [...html.matchAll(/data-lr-script="([^"]+)"/g)].map((m) => m[1]);
+    const scripts = [...html.matchAll(/data-lr-behavior-script="([^"]+)"/g)].map((m) => m[1]);
     expect(scripts.sort()).toEqual(["lang-toggle", "theme-toggle"]);
   }, 120_000);
 
-  it("accepts external --theme DESIGN.md and Tier-2 StatChip component in closed catalog", async () => {
+  it("accepts external --theme DESIGN.md and Tier-2 StatChip pure-data component in closed catalog", async () => {
     const baseDesign = await readFile(join(REPO_ROOT, "assets/themes/editorial/DESIGN.md"), "utf8");
     await writeFile(
       join(workspace, "custom-DESIGN.md"),
@@ -169,16 +183,39 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
     await mkdir(chipDir, { recursive: true });
     await writeFile(
       join(chipDir, "manifest.json"),
-      '{"kind":"component","schemaVersion":1,"name":"StatChip","version":"0.1.0","description":"Chip","entry":"StatChip.astro"}',
+      JSON.stringify({
+        kind: "component",
+        schemaVersion: "0.1",
+        id: "@local/stat-chip",
+        version: "0.1.0",
+        description: "Chip",
+        license: "MIT",
+        author: "local",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
+        tagName: "StatChip",
+        componentKind: "block",
+        slots: "none",
+        tokens: ["colors.card"],
+      }),
     );
     await writeFile(
-      join(chipDir, "primitive.json"),
-      '{"kind":"block","description":"Chip","slots":"none","tokens":["colors.card"],"props":{"label":"string","value":"string"}}',
+      join(chipDir, "schema.json"),
+      JSON.stringify({
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        additionalProperties: false,
+        required: ["label", "value"],
+        properties: {
+          label: { type: "string" },
+          value: { type: "string" },
+        },
+      }),
     );
     await writeFile(
-      join(chipDir, "StatChip.astro"),
-      '---\nconst { label = "", value = "" } = Astro.props;\n---\n<div class="lr-stat-chip"><span>{label}</span><strong>{value}</strong></div>\n',
+      join(chipDir, "template.liquid"),
+      '<div class="lr-stat-chip"><span>{{ label }}</span><strong>{{ value }}</strong></div>\n',
     );
+    await writeFile(join(chipDir, "style.css"), ".lr-stat-chip { display: flex; gap: 0.5rem; }\n");
     const docPath = join(workspace, "custom.mdx");
     const outPath = join(workspace, "custom.html");
     await writeFile(
@@ -195,7 +232,8 @@ describe("E2E matrix, determinism, bilingual, and custom asset pipeline", () => 
     expect((JSON.parse(cap.stdout.join("")) as CliJsonEnvelope).ok).toBe(true);
     const html = await readFile(outPath, "utf8");
     expect(inspectSingleFileHtml(html)).toEqual([]);
-    expect(html).toContain("#FEF9EF");
+    expect(html).toMatch(/#fef9ef/i);
+    expect(html).toContain("<lr-local-stat-chip>");
     expect(html).toContain("lr-stat-chip");
     expect(html).toContain("P99");
     expect(html).toContain("12ms");

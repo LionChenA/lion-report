@@ -200,7 +200,9 @@ describe("resolveAssetCatalog (4 hermetic tiers + @scope/name + lock.json proven
     const catalog = await resolveAssetCatalog({
       cliThemePath: cliThemeDir,
       projectRoot,
-      pluginAssetsDir: pluginRoot,
+      pluginAssetPacks: [
+        { kind: "template", dirPath: join(pluginRoot, "templates", "@acme", "brief") },
+      ],
       builtinAssetsDir: builtinRoot,
     });
 

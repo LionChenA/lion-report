@@ -17,8 +17,8 @@ afterEach(async () => {
 });
 
 describe("Cordis 4 PluginHost transactional Fiber lifecycle & hot-reload", () => {
-  it("mounts built-in plugins via ctx.use and coalesces feature & config updates inside report.batch()", async () => {
-    const host = new CordisPluginHost({ projectRoot: workspace, devMode: true });
+  it("mounts built-in compiler/asset plugins via ctx.use and coalesces feature & config updates inside report.batch()", async () => {
+    const host = new CordisPluginHost({ projectRoot: workspace });
     let changeEvents = 0;
     const unsubscribe = host.report.onDidChange(() => {
       changeEvents += 1;
@@ -28,14 +28,13 @@ describe("Cordis 4 PluginHost transactional Fiber lifecycle & hot-reload", () =>
       const initialCfg = ReportConfigSchema.parse({});
       await host.syncWithConfig(initialCfg);
 
-      // Even though 4 built-in plugins mounted multiple hooks, `report.batch()` coalesced them to 1 event!
+      // Even though 3 built-in compiler/asset plugins mounted multiple hooks, `report.batch()` coalesced them to 1 event!
       expect(changeEvents).toBe(1);
       const hooks1 = host.getHooks();
       expect(hooks1.assetPacks).toHaveLength(11);
       expect(hooks1.codeBlockRenderers).toHaveLength(1);
       expect(hooks1.mathRenderers).toHaveLength(1);
       expect(hooks1.syntaxExtensions).toHaveLength(1);
-      expect(hooks1.devServerEnhancer?.id).toBe("lion-report:dev-workbench");
 
       // Update KaTeX mode (`fiber.update`) + disable Shiki (`fiber.dispose`) in one batch
       const updatedCfg = ReportConfigSchema.parse({

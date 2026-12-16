@@ -1,43 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildReport, checkReport, startDevServer } from "../../src/core/build/index.ts";
 
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const PNG_1PX =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const SVG_FIXTURE =
   '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="#1D4058"/><text x="10" y="45" font-size="14" fill="#F8F6F1">pipeline</text></svg>';
-
-const TEMPLATE_ASTRO = `---
-const { frontmatter, themeToggle = true, bilingual = false } = Astro.props;
----
-<article class="lr-report">
-  <header class="lr-header">
-    <h1 class="lr-title">{frontmatter.title}</h1>
-    {bilingual && <button type="button" class="lr-btn-toggle" data-lr-action="toggle-lang">中 / EN</button>}
-    {themeToggle && <button type="button" class="lr-btn-toggle" data-lr-action="toggle-theme">Theme</button>}
-  </header>
-  <main class="lr-prose"><slot /></main>
-</article>
-`;
-
-const COMPONENTS: Record<string, string> = {
-  Callout:
-    'const { tone = "info", title } = Astro.props;\n<aside class="lr-callout" data-tone={tone}>{title && <strong>{title}</strong>}<slot /></aside>',
-  KpiGrid:
-    'const { items } = Astro.props;\n<div class="kpi-grid">{items.map((item) => <div class="kpi-item"><span class="kpi-label">{item.label}</span><span class="kpi-value">{item.value}</span></div>)}</div>',
-  Compare:
-    'const { caption } = Astro.props;\n<div class="lr-compare">{caption && <p class="lr-compare-caption">{caption}</p>}<slot /></div>',
-  Timeline:
-    'const { items } = Astro.props;\n<ol class="lr-timeline">{items.map((item) => <li data-status={item.status}><time>{item.date}</time> {item.title}</li>)}</ol>',
-  Decision:
-    'const { title, status } = Astro.props;\n<section class="lr-decision" data-status={status}><h3>{title}</h3><slot /></section>',
-  Figure:
-    'const { src, alt, caption } = Astro.props;\n<figure class="lr-figure"><img src={src} alt={alt} />{caption && <figcaption>{caption}</figcaption>}</figure>',
-  Badge:
-    'const { tone = "neutral" } = Astro.props;\n<span class="lr-badge" data-tone={tone}><slot /></span>',
-};
 
 const REPORT_MD = `---
 title: "季度运维报告"
@@ -86,47 +58,9 @@ title: "broken"
 `;
 
 let root: string;
-let builtinDir: string;
-
-async function writeComponent(name: string): Promise<void> {
-  const dir = join(builtinDir, "components", name);
-  await mkdir(dir, { recursive: true });
-  const source = COMPONENTS[name] ?? "";
-  const splitAt = source.indexOf("\n");
-  const propsLine = source.slice(0, splitAt);
-  const markup = source.slice(splitAt + 1);
-  await writeFile(
-    join(dir, "manifest.json"),
-    JSON.stringify({
-      kind: "component",
-      schemaVersion: 1,
-      name,
-      version: "0.1.0",
-      description: `${name} fixture`,
-      entry: `${name}.astro`,
-    }),
-  );
-  await writeFile(join(dir, `${name}.astro`), `---\n${propsLine}\n---\n${markup}\n`);
-}
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "lr-build-test-"));
-  builtinDir = join(root, "builtin");
-  await mkdir(join(builtinDir, "templates", "brief"), { recursive: true });
-  await writeFile(
-    join(builtinDir, "templates", "brief", "manifest.json"),
-    JSON.stringify({
-      kind: "template",
-      schemaVersion: 1,
-      name: "brief",
-      version: "0.1.0",
-      description: "brief fixture",
-      entry: "Template.astro",
-      defaultToc: false,
-    }),
-  );
-  await writeFile(join(builtinDir, "templates", "brief", "Template.astro"), TEMPLATE_ASTRO);
-  for (const name of Object.keys(COMPONENTS)) await writeComponent(name);
   await writeFile(join(root, "report.md"), REPORT_MD);
   await writeFile(join(root, "report-alt.md"), REPORT_ALT_MD);
   await writeFile(join(root, "report-bad.md"), REPORT_BAD_MD);
@@ -134,15 +68,13 @@ beforeEach(async () => {
   await writeFile(join(root, "dot.png"), Buffer.from(PNG_1PX, "base64"));
 });
 
-const baseOptions = () => ({
-  builtinAssetsDir: builtinDir,
-  projectRoot: root,
-  userConfigDir: join(root, "no-user-config"),
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
 });
 
 describe("checkReport", () => {
   it("passes fast preflight with inlined media and builtin theme fallback", async () => {
-    const result = await checkReport({ entryPath: join(root, "report.md"), ...baseOptions() });
+    const result = await checkReport({ entryPath: join(root, "report.md"), projectRoot: root });
     expect(result.lang).toBe("zh");
     expect(result.template).toBe("brief");
     expect(result.theme).toBe("editorial");
@@ -157,27 +89,27 @@ describe("checkReport", () => {
 
   it("short-circuits gate errors with exitCode 1", async () => {
     await expect(
-      checkReport({ entryPath: join(root, "report-bad.md"), ...baseOptions() }),
+      checkReport({ entryPath: join(root, "report-bad.md"), projectRoot: root }),
     ).rejects.toMatchObject({ code: "safe-mdx-gate-failed", exitCode: 1 });
   });
 
   it("maps missing input to exitCode 2", async () => {
     await expect(
-      checkReport({ entryPath: join(root, "missing.md"), ...baseOptions() }),
+      checkReport({ entryPath: join(root, "missing.md"), projectRoot: root }),
     ).rejects.toMatchObject({ code: "input-not-found", exitCode: 2 });
   });
 });
 
 describe("buildReport", () => {
   it("produces a single-file html with both media forms inlined and zero residue", async () => {
-    const result = await buildReport({ entryPath: join(root, "report.md"), ...baseOptions() });
+    const result = await buildReport({ entryPath: join(root, "report.md"), projectRoot: root });
     expect(result.outputPath).toBe(join(root, "report.html"));
     const html = await readFile(result.outputPath, "utf8");
     expect(html).toContain("data:image/svg+xml;base64,");
     expect(html).toContain("data:image/png;base64,");
     expect(html).toContain('id="方法与数据"');
     expect(result.bytes).toBeGreaterThan(1000);
-    const residue = (await readdir(root)).filter((name) => name !== "builtin");
+    const residue = await readdir(root);
     expect(residue.sort()).toEqual([
       "diagram.svg",
       "dot.png",
@@ -190,31 +122,101 @@ describe("buildReport", () => {
 
   it("rejects -o - with exitCode 2", async () => {
     await expect(
-      buildReport({ entryPath: join(root, "report.md"), outputPath: "-", ...baseOptions() }),
+      buildReport({ entryPath: join(root, "report.md"), outputPath: "-", projectRoot: root }),
     ).rejects.toMatchObject({ code: "invalid-output-path", exitCode: 2 });
   });
 
-  it("emits bilingual panes, prefixed heading ids, and exactly 2 controlled scripts", async () => {
+  it("emits bilingual panes, prefixed heading ids, and exactly 2 controlled behavior scripts", async () => {
     const result = await buildReport({
       entryPath: join(root, "report.md"),
       altPath: join(root, "report-alt.md"),
-      ...baseOptions(),
+      projectRoot: root,
     });
     const html = await readFile(result.outputPath, "utf8");
     expect(html).toContain('data-lang-pane="zh"');
     expect(html).toContain('data-lang-pane="en"');
     expect(html).toContain('id="zh-');
     expect(html).toContain('id="en-');
-    const scripts = [...html.matchAll(/data-lr-script="([^"]+)"/g)].map((match) => match[1]);
+    const scripts = [...html.matchAll(/data-lr-behavior-script="([^"]+)"/g)].map(
+      (match) => match[1],
+    );
     expect(scripts.sort()).toEqual(["lang-toggle", "theme-toggle"]);
   }, 180_000);
+
+  it("supports custom pure-data 0.1 builtinAssetsDir overrides", async () => {
+    const customBuiltin = join(root, "custom-builtin");
+    await mkdir(join(customBuiltin, "themes", "editorial"), { recursive: true });
+    await mkdir(join(customBuiltin, "templates", "brief"), { recursive: true });
+
+    await writeFile(
+      join(customBuiltin, "themes", "editorial", "manifest.json"),
+      JSON.stringify({
+        kind: "theme",
+        schemaVersion: "0.1",
+        id: "@custom/editorial",
+        version: "0.1.0",
+        description: "custom editorial fixture",
+        license: "MIT",
+        author: "test",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
+      }),
+    );
+    await writeFile(
+      join(customBuiltin, "themes", "editorial", "DESIGN.md"),
+      await readFile(join(REPO_ROOT, "assets/themes/editorial/DESIGN.md"), "utf8"),
+    );
+
+    await writeFile(
+      join(customBuiltin, "templates", "brief", "manifest.json"),
+      JSON.stringify({
+        kind: "template",
+        schemaVersion: "0.1",
+        id: "@custom/brief",
+        version: "0.1.0",
+        description: "custom brief fixture",
+        license: "MIT",
+        author: "test",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
+        defaultToc: false,
+      }),
+    );
+    await writeFile(
+      join(customBuiltin, "templates", "brief", "layout.liquid"),
+      '<article class="custom-brief-shell"><h1>{{ title }}</h1>{% region content %}</article>\n',
+    );
+    await writeFile(
+      join(customBuiltin, "templates", "brief", "style.css"),
+      ".custom-brief-shell { padding: 1rem; }\n",
+    );
+
+    const purePath = join(root, "pure.md");
+    const pureOut = join(root, "pure.html");
+    await writeFile(
+      purePath,
+      '---\ntitle: "Custom Builtin"\nlang: en\n---\n\nHello pure-data builtin override.\n',
+    );
+    const res = await buildReport({
+      entryPath: purePath,
+      outputPath: pureOut,
+      projectRoot: root,
+      builtinAssetsDir: customBuiltin,
+    });
+    expect(res.guard.ok).toBe(true);
+    const html = await readFile(pureOut, "utf8");
+    expect(html).toContain('class="custom-brief-shell"');
+    expect(html).toContain("theme=@custom/editorial@0.1.0");
+    expect(html).toContain("template=@custom/brief@0.1.0");
+  });
 });
 
 describe("startDevServer", () => {
   it("serves the auto-generated bilingual showcase on / without /__playground iframe shell", async () => {
-    const handle = await startDevServer({ ...baseOptions() });
+    const handle = await startDevServer({
+      projectRoot: root,
+      userConfigDir: join(root, "no-user-config"),
+    });
     try {
-      expect(handle.toolbarEnabled).toBe(true);
+      expect(handle.workbenchEnabled).toBe(true);
       const report = await fetch(handle.url);
       expect(report.status).toBe(200);
       const reportHtml = await report.text();

@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -15,6 +15,7 @@ function makeIo(cwd: string): {
   readonly stderr: string[];
   readonly io: {
     readonly cwd: string;
+    readonly userConfigDir: string;
     readonly stdout: (chunk: string) => void;
     readonly stderr: (chunk: string) => void;
   };
@@ -24,7 +25,12 @@ function makeIo(cwd: string): {
   return {
     stdout,
     stderr,
-    io: { cwd, stdout: (chunk) => stdout.push(chunk), stderr: (chunk) => stderr.push(chunk) },
+    io: {
+      cwd,
+      userConfigDir: join(cwd, "no-user"),
+      stdout: (chunk) => stdout.push(chunk),
+      stderr: (chunk) => stderr.push(chunk),
+    },
   };
 }
 
@@ -95,7 +101,7 @@ describe("lion-report CLI error tiers, guard failure, and dev lifecycle", () => 
     expect(cap.stderr.join("")).toContain("[FAIL] conflicting-options");
   });
 
-  it("returns exit 1 on Safe MDX failure, caps errors at 2048B without -v, and returns 3 on EISDIR", async () => {
+  it("returns exit 1 on Safe MDX failure, caps errors at 2048B without -v, and returns 3 on EISDIR across check and dev", async () => {
     const tags = Array.from({ length: 28 }, (_, i) => `<UnknownTag${i} />`).join("\n\n");
     await writeFile(join(workspace, "many-errors.mdx"), `---\ntitle: "Many"\n---\n\n${tags}\n`);
 
@@ -116,6 +122,10 @@ describe("lion-report CLI error tiers, guard failure, and dev lifecycle", () => 
     const env = JSON.parse(ioErr.stdout.join("")) as CliJsonEnvelope;
     expect(env.exitCode).toBe(3);
     expect(env.diagnostics[0]?.code).toBe("input-unreadable");
+
+    const devDirErr = makeIo(workspace);
+    expect(await runCli(["dev", dirAsFile], devDirErr.io)).toBe(3);
+    expect(devDirErr.stderr.join("")).toContain("input-unreadable");
   });
 
   it("returns exit 1 when Single-File Guard rejects a leaky template and writes --keep-failed", async () => {
@@ -125,18 +135,21 @@ describe("lion-report CLI error tiers, guard failure, and dev lifecycle", () => 
       join(tplDir, "manifest.json"),
       JSON.stringify({
         kind: "template",
-        schemaVersion: 1,
-        name: "leaky",
+        schemaVersion: "0.1",
+        id: "@local/leaky",
         version: "0.1.0",
-        description: "leaky",
-        entry: "Template.astro",
+        description: "leaky template fixture",
+        license: "MIT",
+        author: "local",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
         defaultToc: false,
       }),
     );
     await writeFile(
-      join(tplDir, "Template.astro"),
-      '<article><iframe src="about:blank"></iframe><slot /></article>\n',
+      join(tplDir, "layout.liquid"),
+      '<article class="lr-leaky"><iframe src="about:blank"></iframe>{% region content %}</article>\n',
     );
+    await writeFile(join(tplDir, "style.css"), ".lr-leaky { display: block; }\n");
     await writeFile(join(workspace, "doc.mdx"), "---\ntitle: Guard Test\n---\n\n## Section\n");
 
     const outHtml = join(workspace, "should-not-exist.html");
@@ -174,6 +187,7 @@ describe("lion-report CLI error tiers, guard failure, and dev lifecycle", () => 
     const timer = setTimeout(() => rejectUrl(new Error("Timed out waiting for dev URL")), 30_000);
     const devPromise = runCli(["dev", "--port", "0"], {
       cwd: workspace,
+      userConfigDir: join(workspace, "no-user"),
       signal: controller.signal,
       stdout: (chunk) => {
         stdout.push(chunk);

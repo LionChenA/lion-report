@@ -56,7 +56,12 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
   });
 
   it("runs catalog, check, and real 2x2 build with identical 0/1/2 exit codes and JSON envelopes", async () => {
-    await initReportWorkspace({ targetDir: workspace, template: "brief", lang: "zh" });
+    await initReportWorkspace({
+      targetDir: workspace,
+      template: "brief",
+      lang: "zh",
+      userConfigDir: join(workspace, "no-user"),
+    });
 
     const catOut: string[] = [];
     expect(
@@ -123,10 +128,12 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
 
 describe("workspace helpers and sync-skill script", () => {
   it("scaffolds a valid workspace with initReportWorkspace and guards overwrite unless force is set", async () => {
+    const noUserDir = join(workspace, "no-user");
     const res = await initReportWorkspace({
       targetDir: workspace,
       template: "research",
       lang: "en",
+      userConfigDir: noUserDir,
     });
     expect((await stat(res.reportPath)).isFile()).toBe(true);
     expect((await stat(res.configPath)).isFile()).toBe(true);
@@ -134,7 +141,9 @@ describe("workspace helpers and sync-skill script", () => {
     expect(preflight.lang).toBe("en");
     expect(preflight.template).toBe("research");
 
-    await expect(initReportWorkspace({ targetDir: workspace })).rejects.toMatchObject({
+    await expect(
+      initReportWorkspace({ targetDir: workspace, userConfigDir: noUserDir }),
+    ).rejects.toMatchObject({
       code: "init-target-exists",
       exitCode: 2,
     });
@@ -143,6 +152,7 @@ describe("workspace helpers and sync-skill script", () => {
       template: "brief",
       lang: "zh",
       force: true,
+      userConfigDir: noUserDir,
     });
     expect(forced.lang).toBe("zh");
     expect(forced.template).toBe("brief");

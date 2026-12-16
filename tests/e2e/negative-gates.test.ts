@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isMainThread } from "node:worker_threads";
@@ -20,9 +20,25 @@ let prevHome: string | undefined;
 
 const cliCap = (
   cwd: string,
-): { stdout: string[]; io: { cwd: string; stdout: (c: string) => void; stderr: () => void } } => {
+): {
+  stdout: string[];
+  io: {
+    cwd: string;
+    userConfigDir: string;
+    stdout: (c: string) => void;
+    stderr: () => void;
+  };
+} => {
   const stdout: string[] = [];
-  return { stdout, io: { cwd, stdout: (c) => stdout.push(c), stderr: () => undefined } };
+  return {
+    stdout,
+    io: {
+      cwd,
+      userConfigDir: join(cwd, "no-user"),
+      stdout: (c) => stdout.push(c),
+      stderr: () => undefined,
+    },
+  };
 };
 
 beforeEach(async () => {
@@ -104,9 +120,9 @@ describe("E2E negative gates and boundary overrides", () => {
       await writeFile(entryPath, `---\ntitle: Negative Gate\n---\n\n${body}\n`);
       if (preseedOut === true) await writeFile(outPath, SENTINEL);
 
-      await expect(
-        checkReport({ entryPath, projectRoot: workspace, userConfigDir: workspace }),
-      ).rejects.toMatchObject({ exitCode: 1 });
+      await expect(checkReport({ entryPath, projectRoot: workspace })).rejects.toMatchObject({
+        exitCode: 1,
+      });
 
       const cap = cliCap(workspace);
       expect(await runCli(["build", entryPath, "-o", outPath, "--json"], cap.io)).toBe(1);
@@ -156,9 +172,20 @@ describe("E2E negative gates and boundary overrides", () => {
     const dir = join(workspace, ".lion-report", "components", "Callout");
     await mkdir(dir, { recursive: true });
     await writeFile(
-      join(dir, "Callout.astro"),
-      '---\nconst { title } = Astro.props;\n---\n<aside class="lr-callout-override">{title && <b>{title}</b>}<slot /></aside>\n',
+      join(dir, "schema.json"),
+      JSON.stringify({
+        $schema: "https://json-schema.org/draft/2020-12/schema",
+        type: "object",
+        additionalProperties: false,
+        properties: { title: { type: "string" } },
+      }),
     );
+    await writeFile(
+      join(dir, "template.liquid"),
+      '<aside class="lr-callout-override">{% if title %}<b>{{ title }}</b>{% endif %}{% slot %}</aside>\n',
+    );
+    await writeFile(join(dir, "style.css"), ".lr-callout-override { padding: 0.75rem; }\n");
+
     const entryPath = join(workspace, "override.mdx");
     const outPath = join(workspace, "override.html");
     await writeFile(
@@ -168,11 +195,17 @@ describe("E2E negative gates and boundary overrides", () => {
 
     const baseManifest = {
       kind: "component",
-      schemaVersion: 1,
-      name: "Callout",
+      schemaVersion: "0.1",
+      id: "@local/callout",
       version: "0.1.0",
-      description: "Override",
-      entry: "Callout.astro",
+      description: "Override Callout fixture",
+      license: "MIT",
+      author: "local",
+      engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
+      tagName: "Callout",
+      componentKind: "block",
+      slots: "markdown",
+      tokens: ["colors.card"],
     };
     await writeFile(join(dir, "manifest.json"), JSON.stringify(baseManifest));
 
@@ -181,7 +214,6 @@ describe("E2E negative gates and boundary overrides", () => {
         entryPath,
         outputPath: outPath,
         projectRoot: workspace,
-        userConfigDir: workspace,
       }),
     ).rejects.toMatchObject({ code: "component-override-forbidden", exitCode: 1 });
 
@@ -199,6 +231,7 @@ describe("E2E negative gates and boundary overrides", () => {
     const okCap = cliCap(workspace);
     expect(await runCli(["build", entryPath, "-o", outPath, "--json"], okCap.io)).toBe(0);
     const html = await readFile(outPath, "utf8");
+    expect(html).toContain("<lr-local-callout>");
     expect(html).toContain("lr-callout-override");
     expect(html).toContain("Overridden body.");
   }, 120_000);

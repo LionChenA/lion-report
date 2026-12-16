@@ -31,7 +31,6 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
   it("auto-generates bilingual showcase covering all 7 primitives and enum variants, passing the Safe MDX gate", async () => {
     const bundle = await buildProjectShowcaseBundle({
       projectRoot: workspace,
-      userConfigDir: join(workspace, "no-user"),
     });
     const catalog = createBuiltinCatalog();
     const zhMdx = bundle.zhMdx.replace(/^---[\s\S]*?---\n/, "");
@@ -235,6 +234,7 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
       startDevServer({
         entryPath: join(workspace, "does-not-exist.mdx"),
         projectRoot: workspace,
+        userConfigDir: join(workspace, "no-user"),
       }),
     ).rejects.toMatchObject({ code: "input-not-found", exitCode: 2 });
 
@@ -248,6 +248,7 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
     const handle = await startDevServer({
       entryPath: brokenEntry,
       projectRoot: workspace,
+      userConfigDir: join(workspace, "no-user"),
     });
     const hmr = await connectViteHmr(handle.port);
     try {
@@ -306,7 +307,11 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
       "utf8",
     );
 
-    const handle = await startDevServer({ entryPath: reportPath, projectRoot: workspace });
+    const handle = await startDevServer({
+      entryPath: reportPath,
+      projectRoot: workspace,
+      userConfigDir: join(workspace, "no-user"),
+    });
     const hmr = await connectViteHmr(handle.port);
     try {
       await hmr.waitForMessage("connected", (m) => m["type"] === "connected");
@@ -329,7 +334,7 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
     }
   }, 120_000);
 
-  it("reports toolbarEnabled=false, serves 404 for /__playground, and falls back to full-reload on CSS edits", async () => {
+  it("reports workbenchEnabled=false, serves 404 for /__playground, and falls back to full-reload on CSS edits", async () => {
     const initRes = await initReportWorkspace({
       targetDir: workspace,
       template: "brief",
@@ -345,7 +350,7 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
     const hmr = await connectViteHmr(handle.port);
     try {
       await hmr.waitForMessage("connected", (m) => m["type"] === "connected");
-      expect(handle.toolbarEnabled).toBe(false);
+      expect(handle.workbenchEnabled).toBe(false);
       const html = await (await fetch(handle.url)).text();
       expect(html).toContain("示例报告");
       expect(html).not.toContain("<lr-dev-workbench");

@@ -6,27 +6,24 @@ import { isMainThread } from "node:worker_threads";
 import { Cli, Input } from "@cordisjs/cli";
 import { Context } from "cordis";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { z } from "zod";
 import { runCli } from "../../src/bin/cli.ts";
 import { ReportService, registerReportCommands } from "../../src/cordis/index.ts";
-import { defineReportPrimitive } from "../../src/core/index.ts";
-import type {
-  CliJsonEnvelope,
-  PrimitiveDefinition,
-  ResolvedAsset,
-  ThemeManifest,
-} from "../../src/core/index.ts";
+import type { CliJsonEnvelope } from "../../src/core/index.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 let workspace: string;
 let prevCwd: string;
 let prevTmp: string | undefined;
 
-function makeIo(cwd: string): {
+function makeIo(
+  cwd: string,
+  userConfigDir?: string,
+): {
   readonly stdout: string[];
   readonly stderr: string[];
   readonly io: {
     readonly cwd: string;
+    readonly userConfigDir: string;
     readonly stdout: (chunk: string) => void;
     readonly stderr: (chunk: string) => void;
   };
@@ -36,7 +33,12 @@ function makeIo(cwd: string): {
   return {
     stdout,
     stderr,
-    io: { cwd, stdout: (chunk) => stdout.push(chunk), stderr: (chunk) => stderr.push(chunk) },
+    io: {
+      cwd,
+      userConfigDir: userConfigDir ?? join(cwd, "no-user"),
+      stdout: (chunk) => stdout.push(chunk),
+      stderr: (chunk) => stderr.push(chunk),
+    },
   };
 }
 
@@ -113,6 +115,48 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     expect(html).toContain('class="lr-toc-top"');
   }, 120_000);
 
+  it("loads ~/.config/lion-report/config.json init.* seeds when io.userConfigDir is omitted (real CLI path)", async () => {
+    const fakeHome = join(workspace, "fake-home");
+    const homeCfgDir = join(fakeHome, ".config", "lion-report");
+    await mkdir(homeCfgDir, { recursive: true });
+    await writeFile(
+      join(homeCfgDir, "config.json"),
+      JSON.stringify({
+        uiLang: "zh",
+        init: { template: "research", theme: "technical", lang: "zh" },
+      }),
+      "utf8",
+    );
+
+    const prevHome = process.env["HOME"];
+    process.env["HOME"] = fakeHome;
+    try {
+      const seededTarget = join(workspace, "seeded-project");
+      const stdout: string[] = [];
+      const stderr: string[] = [];
+      const exitCode = await runCli(["init", seededTarget, "--json"], {
+        cwd: workspace,
+        stdout: (c) => stdout.push(c),
+        stderr: (c) => stderr.push(c),
+      });
+      expect(exitCode, stderr.join("")).toBe(0);
+      const env = JSON.parse(stdout.join("")) as CliJsonEnvelope;
+      expect(env.output).toMatchObject({ lang: "zh", template: "research" });
+
+      const projectCfg = JSON.parse(
+        await readFile(join(seededTarget, ".lion-report", "config.json"), "utf8"),
+      ) as { defaults?: { lang?: string; template?: string; theme?: string } };
+      expect(projectCfg.defaults).toEqual({
+        lang: "zh",
+        template: "research",
+        theme: "technical",
+      });
+    } finally {
+      if (prevHome === undefined) delete process.env["HOME"];
+      else process.env["HOME"] = prevHome;
+    }
+  }, 60_000);
+
   it("lists built-in assets via assets and themes alias, and prints catalog prompt/json-schema", async () => {
     const capAssets = makeIo(workspace);
     expect(await runCli(["assets", "--json"], capAssets.io)).toBe(0);
@@ -152,7 +196,7 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     expect(Object.keys(schema.primitives)).toHaveLength(7);
   });
 
-  it("supports --ui-lang localization, --ignore-engines downgrade, and config.plugins CLI mounting", async () => {
+  it("supports --ui-lang / userConfigDir uiLang precedence, --ignore-engines downgrade, and config.plugins CLI mounting", async () => {
     await mkdir(join(workspace, ".lion-report"), { recursive: true });
     await writeFile(
       join(workspace, "bad.mdx"),
@@ -160,13 +204,31 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
       "utf8",
     );
 
-    const capEn = makeIo(workspace);
-    expect(await runCli(["check", "bad.mdx"], capEn.io)).toBe(1);
-    expect(capEn.stderr.join("")).toContain("  ↳ Fix:");
+    const prevLangEnv = process.env["LION_REPORT_LANG"];
+    delete process.env["LION_REPORT_LANG"];
+    try {
+      const capEn = makeIo(workspace);
+      expect(await runCli(["check", "bad.mdx"], capEn.io)).toBe(1);
+      expect(capEn.stderr.join("")).toContain("  ↳ Fix:");
 
-    const capZh = makeIo(workspace);
-    expect(await runCli(["check", "bad.mdx", "--ui-lang", "zh"], capZh.io)).toBe(1);
-    expect(capZh.stderr.join("")).toContain("  ↳ 修复:");
+      const zhUserDir = join(workspace, "zh-user-cfg");
+      await mkdir(zhUserDir, { recursive: true });
+      await writeFile(join(zhUserDir, "config.json"), JSON.stringify({ uiLang: "zh" }), "utf8");
+      const capUserZh = makeIo(workspace, zhUserDir);
+      expect(await runCli(["check", "bad.mdx"], capUserZh.io)).toBe(1);
+      expect(capUserZh.stderr.join("")).toContain("  ↳ 修复:");
+
+      const capOverrideEn = makeIo(workspace, zhUserDir);
+      expect(await runCli(["check", "bad.mdx", "--ui-lang", "en"], capOverrideEn.io)).toBe(1);
+      expect(capOverrideEn.stderr.join("")).toContain("  ↳ Fix:");
+
+      const capZh = makeIo(workspace);
+      expect(await runCli(["check", "bad.mdx", "--ui-lang", "zh"], capZh.io)).toBe(1);
+      expect(capZh.stderr.join("")).toContain("  ↳ 修复:");
+    } finally {
+      if (prevLangEnv === undefined) delete process.env["LION_REPORT_LANG"];
+      else process.env["LION_REPORT_LANG"] = prevLangEnv;
+    }
 
     // Missing plugin in config.json -> `plugin-not-found` (exit 2)
     await writeFile(
@@ -276,16 +338,16 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
 });
 
 describe("Cordis ReportService effect lifecycle", () => {
-  it("registers plugin assets and primitives via ctx.use / ctx.effect and unregisters on fiber.dispose()", async () => {
+  it("registers plugin assetPacks and staticComponents via ctx.use / ctx.effect while preserving Tier-4 defaults and unregisters on fiber.dispose()", async () => {
     const themeDir = join(workspace, "plugin-theme");
     await mkdir(themeDir, { recursive: true });
     await writeFile(
       join(themeDir, "DESIGN.md"),
       await readFile(join(REPO_ROOT, "assets/themes/editorial/DESIGN.md"), "utf8"),
     );
-
-    const pluginAsset: ResolvedAsset<ThemeManifest> = {
-      manifest: {
+    await writeFile(
+      join(themeDir, "manifest.json"),
+      JSON.stringify({
         kind: "theme",
         schemaVersion: "0.1",
         id: "@plugin/sunset",
@@ -294,23 +356,8 @@ describe("Cordis ReportService effect lifecycle", () => {
         license: "MIT",
         author: "test",
         engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
-      },
-      id: "@plugin/sunset",
-      shortName: "sunset",
-      tier: 3,
-      dirPath: themeDir,
-      files: ["DESIGN.md"],
-      ownershipState: "local",
-      integrity: "sha256-0000000000000000000000000000000000000000000000000000000000000000",
-    };
-    const pluginPrimitive: PrimitiveDefinition = defineReportPrimitive({
-      name: "Notice",
-      kind: "block",
-      description: "Plugin notice",
-      propsSchema: z.strictObject({ label: z.string() }),
-      slots: "markdown",
-      tokens: ["colors.card"],
-    });
+      }),
+    );
 
     const ctx = new Context();
     const cli = new Cli(ctx, { name: "lion-report" });
@@ -318,21 +365,59 @@ describe("Cordis ReportService effect lifecycle", () => {
     registerReportCommands(cli, report, makeIo(workspace).io);
 
     const pluginFiber = await ctx.use((pCtx) => {
-      pCtx.report.registerTheme(pluginAsset);
-      pCtx.report.registerPrimitive(pluginPrimitive);
+      pCtx.report.registerAssetPack({
+        kind: "theme",
+        dirPath: themeDir,
+        tier: 3,
+      });
+      pCtx.report.registerStaticComponent({
+        id: "@plugin/notice",
+        tagName: "Notice",
+        componentKind: "block",
+        description: "Plugin notice",
+        slots: "markdown",
+        tokens: ["colors.card"],
+        jsonSchema: {
+          type: "object",
+          additionalProperties: false,
+          required: ["label"],
+          properties: { label: { type: "string" } },
+        },
+        render: (props, slotHtml) =>
+          `<aside class="plugin-notice" data-label="${String(props["label"] ?? "")}">${slotHtml}</aside>`,
+      });
     });
 
-    expect(report.getPluginAssets().map((a) => a.id)).toEqual(["@plugin/sunset"]);
-    expect(report.getPluginPrimitives().map((p) => p.name)).toEqual(["Notice"]);
+    expect(report.toPipelineHooks().assetPacks?.map((a) => a.dirPath)).toEqual([themeDir]);
+    expect(report.toPipelineHooks().staticComponents?.map((c) => c.tagName)).toEqual(["Notice"]);
 
     const assetsJson = await cli.execute(new Input.Argv(["assets", "themes", "--json"]));
     expect(assetsJson).toContain("@plugin/sunset");
+    expect(assetsJson).toContain("@lion-report/editorial");
+    expect(assetsJson).toContain("@lion-report/technical");
+
     const catOut = await cli.execute(new Input.Argv(["catalog", "--primitive", "Notice"]));
     expect(catOut).toContain("### Notice");
 
+    const reportMdx = join(workspace, "plugin-notice.mdx");
+    const reportOut = join(workspace, "plugin-notice.html");
+    await writeFile(
+      reportMdx,
+      '---\ntitle: Plugin Notice\nlang: en\n---\n\n<Notice label="Alert">Body text</Notice>\n',
+      "utf8",
+    );
+    await cli.execute(
+      new Input.Argv(["build", reportMdx, "-o", reportOut, "--theme", "@plugin/sunset"]),
+    );
+    const builtHtml = await readFile(reportOut, "utf8");
+    expect(builtHtml).toContain(
+      '<lr-plugin-notice><aside class="plugin-notice" data-label="Alert">',
+    );
+    expect(builtHtml).toContain("theme=@plugin/sunset@0.1.0");
+
     await pluginFiber.dispose();
-    expect(report.getPluginAssets()).toEqual([]);
-    expect(report.getPluginPrimitives()).toEqual([]);
+    expect(report.toPipelineHooks().assetPacks).toEqual([]);
+    expect(report.toPipelineHooks().staticComponents).toEqual([]);
 
     await ctx.fiber.dispose();
   });

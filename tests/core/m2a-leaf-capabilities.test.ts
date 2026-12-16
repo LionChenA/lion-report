@@ -12,7 +12,7 @@ import {
 } from "../../src/core/assets/lock-state.ts";
 import { satisfiesSemverRange, verifyEngineCompatibility } from "../../src/core/assets/semver.ts";
 import { LionReportError } from "../../src/core/errors.ts";
-import { createDevWorkbenchEnhancer } from "../../src/vite/workbench.ts";
+import { injectViteWorkbenchHtml } from "../../src/vite/workbench.ts";
 import {
   canonicalizeBcp47,
   getLocalesDirectory,
@@ -441,11 +441,9 @@ describe("M2-A · Built-in Shiki, KaTeX, L1 behaviors, CSP HTML & Plugin Storage
     expect(fullHtml).toContain('http-equiv="Content-Security-Policy"');
     expect(fullHtml).toContain(withTheme.cspScriptHashes[0] ?? "");
 
-    // Dev workbench enhancer transforms CSP only in dev response (`connect-src 'self'` + workbench hash)
-    // and injects `uiLang`-localized `workbench.*` labels alongside `availableLangs`
-    const devEnhancer = createDevWorkbenchEnhancer();
-    const devHtml = devEnhancer.transformHtml(fullHtml, {
-      mode: "product",
+    // Vite workbench HTML transformer widens CSP only in dev HTTP response and injects `uiLang`-localized `workbench.*` labels
+    const snap = {
+      mode: "product" as const,
       hasProductEntry: true,
       activeTheme: "editorial",
       activeTemplate: "brief",
@@ -456,12 +454,15 @@ describe("M2-A · Built-in Shiki, KaTeX, L1 behaviors, CSP HTML & Plugin Storage
       availableLangs: ["en", "zh"],
       catalogPrompt: "# Catalog",
       diagnostics: [],
-    });
-    expect(devHtml).toContain("connect-src 'self'");
+    };
+    const devHtml = injectViteWorkbenchHtml(fullHtml, snap);
+    expect(devHtml).toContain("connect-src 'self' ws: wss:");
     expect(devHtml).toContain("<lr-dev-workbench");
     expect(devHtml).toContain("lion-report 调试台");
     expect(devHtml).toContain("全景基准指南");
-    devEnhancer.dispose();
+    const devNoUi = injectViteWorkbenchHtml(fullHtml, snap, { includeWorkbenchUi: false });
+    expect(devNoUi).toContain("connect-src 'self' ws: wss:");
+    expect(devNoUi).not.toContain("<lr-dev-workbench");
 
     // Undeclared behavior -> `undeclared-behavior` (exit 1)
     expect(() =>
