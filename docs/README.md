@@ -27,7 +27,7 @@
                            assets,render/css-scope.ts}, assets/{themes,templates}/*]
   S-03  Spec      Core-Shell 1A CLI, compiler, Cordis & Vite<- D-03, D-05, R-01, R-02, S-01, S-02
                   [anchors: src/{core,vite,cordis,bin}/*,
-                           scripts/{verify-hygiene,sync-skill}.ts]
+                           scripts/verify-hygiene.ts]
 
 ================ ACTIVE OSS 0.1 WORK ITEMS (phase: exploring) =========
   I-02  Issue     OSS Demo 0.1 & post-Demo plan (open;      <- D-04, D-05
@@ -39,8 +39,7 @@
 ================ UNMARKED & GITIGNORED PLANNING =======================
   docs/ROADMAP.md    Narrative Demo 0.1 & post-Demo roadmap + feature backlog
   .scratch/demo-v0/  Resolved Demo v0 wayfinder map + tickets 01-04
-  .scratch/oss-v0.1/ OSS 0.1 wayfinder map, tickets 05-14 & construction checklist
-                     (M0-M2 landed; M3 next)
+  .scratch/oss-v0.1/ Active transient stage execution plans (gitignored)
 ```
 
 ## Directory Index

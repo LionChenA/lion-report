@@ -45,7 +45,7 @@ Plugins: vega 6.4.2 · vega-lite 6.5.0 · @viz-js/viz 3.32.0 · @viz-js/dot2svg 
 
 3. **Shiki precompiled module names & lazy loading**: Under `@shikijs/langs-precompiled@4.6.1`, the module identifiers are `shellscript` (not `shell`) and `regexp` (not `regex`). All 25 curated languages loaded cleanly. Importing all 25 eagerly took **805.14 ms** and **+55 MB** RSS; lazy-loading only the languages present in a document took **211.67 ms** for a single TypeScript block.
 
-4. **Umbrella `shiki` dependency trap (footprint calibration)**: Installing the umbrella `shiki@4.6.1` pulled in `@shikijs/langs@4.6.1` (11 MB), `shiki@4.6.1` (3.9 MB), `oniguruma-to-es` (1.0 MB), and `oniguruma-parser` (1.0 MB), inflating core `node_modules` from ~34 MB to **51 MB**. Core **must depend only on** `@shikijs/core` + `@shikijs/engine-javascript` + `@shikijs/themes` + bundled/curated 25 precompiled lang files (avoiding both umbrella `shiki` and the full 10 MB `@shikijs/langs-precompiled` package when publishing), meeting the `<= 25 MB` target with **0 native binaries** (`.node`/`.dylib`/`.so`).
+4. **Umbrella `shiki` dependency trap (footprint calibration)**: Installing the umbrella `shiki@4.6.1` pulled in `@shikijs/langs@4.6.1` (11 MB), `shiki@4.6.1` (3.9 MB), `oniguruma-to-es` (1.0 MB), and `oniguruma-parser` (1.0 MB), inflating core `node_modules` from ~34 MB to **51 MB**. Core **must depend only on** `@shikijs/core` + `@shikijs/engine-javascript` + `@shikijs/themes` + bundled/curated 25 precompiled lang files (avoiding both umbrella `shiki` and the full 10 MB `@shikijs/langs-precompiled` package when publishing), meeting the `<= 25 MB` target with **0 native binaries** (`.node`/`.dylib`/`.so`; see the M2-C/M2-D note below for the landed 5-unit `USS/PSS` partition retaining official `@shikijs/langs-precompiled` inside `builtin-shiki`).
 
 5. **KaTeX exact font delta**: `katex@0.19.1` ships exactly 20 `.woff2` files totaling **253.7 KB** raw (**338.3 KB** base64). Single sample formula: `htmlAndMathml` = **6,345 B** vs `mathml` = **557 B**. Zero bytes added when a document has no math nodes.
 
@@ -53,7 +53,7 @@ Plugins: vega 6.4.2 · vega-lite 6.5.0 · @viz-js/viz 3.32.0 · @viz-js/dot2svg 
 
 7. **Dual visualization plugin CJK check**: Both `vega-lite` (`6.5.0`) and `@viz-js/viz` (`3.32.0`) + `@viz-js/dot2svg` (`1.1.0`) rendered headless SVG containing mixed CJK + Latin labels with zero crashes; default `margin="0.28,0.14"` on Graphviz nodes kept SVG generation fast (**55.31 ms**).
 
-## Calibrated CI Performance Budgets (for `I-02` M1)
+## Calibrated Single-Run Baselines & Footprint Targets (for `I-02` M1)
 
 - Clean core unpacked footprint: **<= 25 MB** (with umbrella `shiki` excluded and 25 precompiled langs bundled) and **0** native binaries.
 - Plain-doc `check` / `build` pipeline: **<= 250 ms** `check`, **<= 400 ms** `build` (observed **128.52 ms** end-to-end across 8 matrix cells).

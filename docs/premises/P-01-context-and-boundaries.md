@@ -51,7 +51,7 @@ High-frequency agent-session information sync outgrew plain Markdown: static HTM
 ## Dependency & Skills Discipline
 
 - No heavy design libraries in repo dependencies: `impeccable` and friends stay out; theme acceptance may optionally run the external 0-token `impeccable detect <sample.html>` command outside the repo dependency tree.
-- Dev-state knowledge sources are lightweight spec references (`GoogleChrome/modern-web-guidance-src` and `@google/design.md` CLI); usage-state guidance ships in-repo under `skills/lion-report/` paired with pure-stdout `lion-report agent-guide` (zero writes to `$HOME/.agents/`).
+- Dev-state knowledge sources are lightweight spec references (`GoogleChrome/modern-web-guidance-src` and `@google/design.md` CLI); usage-state guidance ships as static package Markdown in-repo under `skills/lion-report/` (zero writes to `$HOME/.agents/`).
 
 ## Governance Context
 

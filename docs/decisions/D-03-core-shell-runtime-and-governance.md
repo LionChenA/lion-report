@@ -18,7 +18,7 @@ The repository adopts Core-Shell 1A over a Vanilla single-file compiler paired w
 
 - `src/core/` stays 100% pure Vanilla TypeScript (zero `cordis` imports) owning the 6-layer single-file compiler (`unified`, locked `liquidjs` sandbox, `ajv` Draft 2020-12, `lightningcss` recursive scoping/minification, `parse5` Single-File Guard, mandatory `<meta>` CSP with `connect-src 'none'`), 5 pre-bundled L1 behaviors, lazy 25-lang Shiki & 20-`woff2` KaTeX, and staged atomic `add`/`update`/`remove`/`eject` distribution.
 - `src/cordis/` acts as an `"Everything is a Plugin"` Fiber host (`ctx.use()` + `report.batch()`) mounting built-in capabilities (`builtinAssets`, `builtinShiki`, `builtinKatex`, `cliCommands`) alongside 5 explicit project-configured plugin slots (`codeBlock`, static `math`/syntax, `assetPack`/`staticComponent`, `styleOptimizer`/`mediaOptimizer`, CLI `command`), while `src/bin/vanilla.ts` preserves a zero-Cordis escape hatch.
-- `src/vite/` (`lion-report/vite`) integrates Vite 8 (`createServer`, Rolldown + Oxc, WebSocket HMR, `server.ssrLoadModule` TypeScript plugin hot-reload) to serve the isomorphic report on `/` with `< 5 ms` zero-reload `lr:css-update` theme swaps, a dev-only Shadow DOM `<lr-dev-workbench>` client (physically absent from `buildReport()`), and Schema-generated Master Guide live sync.
+- `src/vite/` (`lion-report/vite`) integrates Vite 8 (`createServer`, Rolldown + Oxc, WebSocket HMR, `server.ssrLoadModule` TypeScript plugin hot-reload) to serve the isomorphic report on `/` with `< 5 ms` zero-reload `lr:css-update` theme swaps, a dev-only Shadow DOM `<lr-dev-workbench>` client (physically absent from `buildReport()`), and an on-demand Schema-generated Master Guide materialized in `os.tmpdir()` (zero project `.lion-report/` disk clutter).
 
 ## Verdict 2 · Toolchain, Package Exports & Cordis 4 RC Lifecycle Discipline
 
@@ -26,9 +26,9 @@ The engineering base is locked to Node 24 + `pnpm` workspace (repo/CI dev workfl
 All `src/cordis/` orchestration obeys `R-01` constraints: plugins mount via `ctx.use()` and `ctx.effect(acquire -> disposer)` pairs with `await ctx.fiber.dispose()` in `finally`.
 CLI invocations use `cli.execute(new Input.Argv(argv))` mapping `CliSyntaxError` and Zod 4 `ValidationError` (`plugin-config-invalid`) to exit code `2`, and per-plugin physical storage (`USS/PSS` + 4 KiB blocks) is enforced by `scripts/verify-hygiene.ts`.
 
-## Verdict 3 · In-Repo Progressive-Disclosure Skill & `agent-guide` CLI
+## Verdict 3 · In-Repo Progressive-Disclosure Skill
 
-Agent guidance ships inside this repository and npm package under `skills/lion-report/` (`SKILL.md` for default `.md`/controlled `.mdx` production + `references/asset-authoring.md` for declarative theme/component/template authoring), paired with pure-stdout `lion-report agent-guide [--section prod|authoring|all] [--format md|agents-snippet]` and zero writes to `$HOME/.agents/`. Both repository development and user `dev` mode bind lightweight spec references (`GoogleChrome/modern-web-guidance-src` and `@google/design.md` CLI), keeping heavyweight design libraries (`impeccable`) out of repo dependencies.
+Agent guidance ships as static Markdown inside this repository and npm package under `skills/lion-report/` (`SKILL.md` for default `.md`/controlled `.mdx` production + `references/asset-authoring.md` for declarative theme/component/template authoring), directing agents to `lion-report catalog --prompt` for live active-catalog schemas with zero codegen meta-pipelines and zero writes to `$HOME/.agents/`. Both repository development and user `dev` mode bind lightweight spec references (`GoogleChrome/modern-web-guidance-src` and `@google/design.md` CLI), keeping heavyweight design libraries (`impeccable`) out of repo dependencies.
 
 ## Verdict 4 · Wayfinder -> `reactor-ts` Seam & CI Closure Gate
 

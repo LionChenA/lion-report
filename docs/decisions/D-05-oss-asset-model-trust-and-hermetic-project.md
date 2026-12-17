@@ -43,8 +43,8 @@ Demo v0 was designed for a single owner. Opening the project means strangers ins
 
 ## Verdict 5 · Shadcn-Style Distribution, Atomic Review Gate, `registries` Seam & In-Repo Skill
 
-- Community GitHub asset repos expose a `.strict()` `registry.json` (`schemaVersion: "0.1"`); `lion-report add` stages items/bundles atomically in `os.tmpdir()` over Node native `fetch`, running every static security gate (`manifest 0.1`, fixed-filename allowlist, `DESIGN.md`/`schema.json`, locked `liquidjs` parse, L1 `behaviors[]`, `lightningcss` CSS guard) before writing.
-- Lifecycle completes with `update`, `remove`, and `assets eject`, optional project `registries` namespace mapping (used strictly in `add`/`update`), and in-repo `skills/lion-report/` + `lion-report agent-guide`.
+- Community GitHub asset repos expose a `.strict()` `registry.json` (`schemaVersion: "0.1"`, atomic `items[]`); `lion-report add` stages items and transitive `requires.components` atomically in `os.tmpdir()` over Node native `fetch`, running every static security gate (`manifest 0.1`, fixed-filename allowlist, `DESIGN.md`/`schema.json`, locked `liquidjs` parse, L1 `behaviors[]`, `lightningcss` CSS guard) before writing (multi-asset `bundles[]` and upstream drift probes defer to `v0.2+`).
+- Lifecycle completes with `update` (protecting `customized` assets), `remove`, and `assets eject`, optional project `registries` namespace mapping (used strictly in `add`/`update`), and static in-repo `skills/lion-report/` guidance.
 
 ## Verdict 6 · Per-Plugin Storage Ledger, Display Admission Gate & Two-Species Extensions
 

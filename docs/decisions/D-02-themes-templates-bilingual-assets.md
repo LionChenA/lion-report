@@ -16,7 +16,7 @@ Static single-file reports must remain aesthetically consistent across themes, l
 
 Demo v0 ships an orthogonal 2x2 built-in matrix — templates `brief` | `research` crossed with themes `editorial` | `technical` — plus direct external `--theme ./DESIGN.md` passthrough:
 
-- Built-in themes adhere to Track A's 12 light / 12 dark flat semantic color roles and offline local font stacks, passing `@google/design.md lint` with 0 errors and 0 warnings as the dev/CI spec gate.
+- Built-in themes adhere to Track A's 12 light / 12 dark flat semantic color roles and offline local font stacks, validated offline at build and CI time by `compileDesignMdTokens` (with external `@google/design.md lint` usable as an optional theme-author check).
 - Build-time token compilation parses `DESIGN.md` YAML frontmatter directly in pure Vanilla TypeScript (zero runtime `npx` dependency) and emits CSS custom properties with native `light-dark()` bindings plus an optional `auto/light/dark` toggle.
 
 ## Verdict 2 · Hermetic 3-Tier `ReportConfig` vs Non-Output Global Preferences

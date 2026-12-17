@@ -9,7 +9,7 @@ Compile plain Markdown and controlled MDX into deterministic, 100% self-containe
 Requirements: **Node.js >= 24.0.0**.
 
 ```bash
-# 1. Scaffold a sample report, Master Guide, and project config
+# 1. Scaffold a sample report and project config
 npx lion-report init
 
 # 2. Validate frontmatter, Safe MDX AST, and local media before building

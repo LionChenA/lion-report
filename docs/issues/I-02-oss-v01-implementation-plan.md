@@ -35,10 +35,10 @@ state: open
 
 ### M3 · Distribution, Dual Visualization Plugins & Demo `0.1` Release
 
-- [ ] Implement `registry.json` (`0.1`) + staged atomic `add` (4 address forms, bundles, transitive `requires.components`, full static review gate, whole-bundle atomic rejection), `update` (`customized` protection), `remove`, `assets eject`, `check --verify-upstream`, timestamp-free `lock.json`, and zero-server `registries` seam.
-- [ ] Ship `@lion-report/plugin-vega` and `@lion-report/plugin-graphviz`, in-repo `skills/lion-report/` (referencing `GoogleChrome/modern-web-guidance-src`) + pure-stdout `lion-report agent-guide`, self-hosted Showcase HTML gallery, and clean `npx` release acceptance (`v0.1.0`).
+- [ ] Implement `registry.json` (`0.1`, atomic `items[]`) + staged atomic `add` (4 address forms, transitive `requires.components` & `defaultTheme`, full static review gate, atomic rejection), `update` (`customized` protection), `remove`, `assets eject`, timestamp-free `lock.json`, and zero-server `registries` seam.
+- [ ] Ship `@lion-report/plugin-vega` and `@lion-report/plugin-graphviz`, static in-repo `skills/lion-report/` (referencing `GoogleChrome/modern-web-guidance-src`), self-hosted Showcase HTML gallery, and clean `npx` release acceptance (`v0.1.0`).
 
 ### Post-Demo (`v0.2+`, Tracked for Follow-Up Specs)
 
-- [ ] `v0.2`: Amend `P-01` and write `S-04` for experimental `@lion-report/plugin-slides` (unified MDAST `---` + ISA407 benchmark), run L2 runtime-JS research (`R-03`, `acorn` AST capability gate, `manifest 0.2`), add static community index (`assets search`), and release optional `@lion-report/plugin-{shiki-full,echarts}`.
+- [ ] `v0.2`: Amend `P-01` and write `S-04` for experimental `@lion-report/plugin-slides` (unified MDAST `---` + ISA407 benchmark), run L2 runtime-JS research (`R-03`, `acorn` AST capability gate, `manifest 0.2`), evaluate multi-asset `registry.json#bundles[]`, upstream drift probes & static community index (`assets search`), and release optional `@lion-report/plugin-{shiki-full,echarts}`.
 - [ ] `v0.3+`: Evaluate standalone `layout` asset extraction, optional image/PDF/Mermaid/Style-Dictionary plugins, community `locales/<bcp47>.json` PR packs, community framework SSR adapter contract tests, and `v1.0` contract freeze.

@@ -14,7 +14,7 @@ Slides exist to accompany a speaker under three hard limits: talk time, audience
 
 ## Verdict 1 · Toolchain
 
-`pnpm` is the single package manager and Node is the first-class runtime for every package in this repo, including slides. Bun is not used here (Astro/Vite/Cordis target Node; Bun-only APIs would break `npx` distribution). Bun stays confined to `agent-usage` internal scripts.
+`pnpm` is the single package manager and Node is the first-class runtime for every package in this repo, including slides. Bun is not used here (Vite/Cordis target Node; Bun-only APIs would break `npx` distribution). Bun stays confined to `agent-usage` internal scripts.
 
 ## Verdict 2 · Slide = budgeted compressed view
 
@@ -26,12 +26,12 @@ Slides exist to accompany a speaker under three hard limits: talk time, audience
 
 Length is a budget parameter, not a template family. Two presets name the density, not the scenario: `full` keeps derivation steps and progression (teaching, slides doubling as handouts); `brief` is conclusion-first with a tight per-slide budget (project introductions, short talks). Concrete numbers (elements per slide, slides per minute) are initial defaults to be tuned against samples such as the ISA407 benchmark. Presets only cap; they never force padding.
 
-## Verdict 4 · Layering of plugin and skill
+## Verdict 4 · Layering of `v0.2` Workspace Plugin & Skill
 
-- `src/slides/` is pure Vanilla (parse, compress, lint, render model) and imports neither Cordis nor Astro.
-- `src/cordis/slides-plugin.ts` is a thin adapter: registers the slides service and the `slides` command, with lifecycle via `ctx.effect` per `D-03`.
-- Astro is loaded lazily, only when HTML output is requested, to keep CLI cold start light.
-- The `lion-slides` skill holds `SKILL.md` and `references/` only (when to use, preset choice, CLI invocation). It carries no implementation, `node_modules`, or sync copy; the CLI is the single implementation.
+- The Slides prototype remains isolated on branch `feat/slides` during `v0.1` and migrates into `packages/slides` (`@lion-report/plugin-slides`) in `v0.2`, keeping heavy Slides dependencies out of core `lion-report`.
+- Its compression, lint, and render core stays pure Vanilla TypeScript over the shared `unified`/MDAST pipeline (`---` slide boundaries, zero Astro dependency and zero `cordis` imports in core logic).
+- A thin Cordis adapter mounts the `slides` service and CLI `command` slot via `ctx.effect` per `D-03`.
+- The accompanying skill holds static `SKILL.md` and `references/` only (preset choice and CLI invocation) with zero duplicated implementation or `node_modules`.
 
 ## Verdict 5 · Quality metric
 
