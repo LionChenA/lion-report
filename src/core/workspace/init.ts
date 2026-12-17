@@ -5,10 +5,9 @@ import { errnoStyleCode } from "../build/fs-utils.ts";
 import { loadUserCliPrefs } from "../config/loader.ts";
 import { LionReportError } from "../errors.ts";
 import { DEFAULT_REPORT_LANG, canonicalizeBcp47 } from "../i18n/index.ts";
-import { buildProjectShowcaseBundle, materializeShowcaseFiles } from "../showcase/index.ts";
 import type { ReportLang } from "../types.ts";
 
-export type InitTemplateName = "brief" | "research";
+export type InitTemplateName = string;
 
 export interface InitReportWorkspaceOptions {
   readonly targetDir?: string | undefined;
@@ -23,9 +22,6 @@ export interface InitReportWorkspaceResult {
   readonly targetDir: string;
   readonly reportPath: string;
   readonly configPath: string;
-  readonly guideZhPath: string;
-  readonly guideEnPath: string;
-  readonly showcaseSvgPath: string;
   readonly template: InitTemplateName;
   readonly lang: ReportLang;
 }
@@ -60,7 +56,7 @@ summary: "Minimal valid report exercising Frontmatter, Callout, and KpiGrid prim
 
 ## Overview
 
-<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report dev report.mdx\` for live preview, or inspect the auto-generated full-feature guide in \`.lion-report/guide.en.mdx\`.</Callout>
+<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report dev report.mdx\` for live preview, or toggle to the Master Guide inside the Dev Workbench.</Callout>
 
 <KpiGrid columns={2} items={[{ label: "Primitives", value: "7", tone: "success" }, { label: "Status", value: "Ready", tone: "neutral" }]} />
 
@@ -80,7 +76,7 @@ summary: "包含 Frontmatter、Callout 与 KpiGrid 原语的最小可用报告�
 
 ## 概览
 
-<Callout tone="info" title="开始编写">编辑 report.mdx 并运行 \`lion-report dev report.mdx\` 实时热更新预览；完整原语用法与基准母版已自动生成于 \`.lion-report/guide.zh.mdx\`。</Callout>
+<Callout tone="info" title="开始编写">编辑 report.mdx 并运行 \`lion-report dev report.mdx\` 实时热更新预览，或通过页面底部 Dev Workbench 切换查看全量原语母版指南。</Callout>
 
 <KpiGrid columns={2} items={[{ label: "内置原语", value: "7", tone: "success" }, { label: "状态", value: "就绪", tone: "neutral" }]} />
 
@@ -96,8 +92,14 @@ export async function initReportWorkspace(
 ): Promise<InitReportWorkspaceResult> {
   const targetDir = resolve(options.targetDir ?? process.cwd());
   const userPrefs = await loadUserCliPrefs(options.userConfigDir);
-  const template: InitTemplateName =
-    options.template ?? (userPrefs.init?.template === "research" ? "research" : "brief");
+  const requestedTemplate = (options.template ?? userPrefs.init?.template ?? "brief").trim();
+  if (requestedTemplate.length === 0) {
+    throw new LionReportError({
+      code: "invalid-option",
+      exitCode: 2,
+      message: "--template cannot be empty.",
+    });
+  }
   const lang: ReportLang = canonicalizeBcp47(
     options.lang ?? userPrefs.init?.lang ?? DEFAULT_REPORT_LANG,
   );
@@ -125,22 +127,35 @@ export async function initReportWorkspace(
     }
   }
 
-  let initialMdx = sampleReportMdx(template, lang);
-  if (!(lang === "zh" || lang.startsWith("zh-"))) {
-    try {
-      const assets = await resolveAssetCatalog({
-        projectRoot: targetDir,
-        builtinAssetsDir: options.builtinAssetsDir,
-      });
-      const tplAsset = lookupAssetByRef(assets.templates, template, "template");
-      if (tplAsset !== undefined && tplAsset.files.includes("starter.mdx")) {
-        const rawStarter = await readFile(join(tplAsset.dirPath, "starter.mdx"), "utf8");
-        initialMdx =
-          lang === "en" ? rawStarter : rawStarter.replace(/^lang:\s*en\s*$/m, `lang: ${lang}`);
-      }
-    } catch {
-      // Fall back cleanly to built-in sample MDX when custom builtinAssetsDir lacks starter.mdx.
-    }
+  const assets = await resolveAssetCatalog({
+    projectRoot: targetDir,
+    builtinAssetsDir: options.builtinAssetsDir,
+  });
+  const tplAsset = lookupAssetByRef(assets.templates, requestedTemplate, "template");
+  if (tplAsset === undefined && (options.template !== undefined || assets.templates.size > 0)) {
+    const message = `Template "${requestedTemplate}" not found in any asset tier`;
+    throw new LionReportError({
+      code: "asset-not-found",
+      exitCode: 2,
+      message,
+      hint: "Built-in templates: brief, research. Custom templates resolve from .lion-report/templates/.",
+      diagnostics: [{ severity: "error", code: "asset-not-found", message }],
+    });
+  }
+
+  const effectiveTemplate = tplAsset?.shortName ?? requestedTemplate;
+  const isZh = lang === "zh" || lang.startsWith("zh-");
+  let initialMdx = sampleReportMdx(effectiveTemplate, lang);
+
+  if (
+    tplAsset !== undefined &&
+    tplAsset.files.includes("starter.mdx") &&
+    !(isZh && tplAsset.tier === 4)
+  ) {
+    const rawStarter = await readFile(join(tplAsset.dirPath, "starter.mdx"), "utf8");
+    initialMdx = /^lang:\s*.+$/m.test(rawStarter)
+      ? rawStarter.replace(/^lang:\s*.+$/m, `lang: ${lang}`)
+      : rawStarter;
   }
 
   await mkdir(configDir, { recursive: true });
@@ -149,29 +164,18 @@ export async function initReportWorkspace(
     {
       schemaVersion: "0.1",
       root: true,
-      defaults: { lang, template, theme },
+      defaults: { lang, template: requestedTemplate, theme },
     },
     null,
     2,
   )}\n`;
   await writeFile(configPath, configJson, "utf8");
 
-  const showcaseBundle = await buildProjectShowcaseBundle({
-    projectRoot: targetDir,
-    builtinAssetsDir: options.builtinAssetsDir,
-    template,
-    theme,
-  });
-  const guidePaths = await materializeShowcaseFiles(configDir, showcaseBundle);
-
   return {
     targetDir,
     reportPath,
     configPath,
-    guideZhPath: guidePaths.guideZhPath,
-    guideEnPath: guidePaths.guideEnPath,
-    showcaseSvgPath: guidePaths.showcaseSvgPath,
-    template,
+    template: requestedTemplate,
     lang,
   };
 }

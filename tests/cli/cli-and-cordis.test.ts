@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -68,17 +68,7 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     const initEnv = JSON.parse(cap1.stdout.join("")) as CliJsonEnvelope;
     expect(initEnv).toMatchObject({ ok: true, command: "init", exitCode: 0 });
     expect(initEnv.output).toMatchObject({ lang: "en", template: "research" });
-    expect((await stat(join(workspace, ".lion-report", "guide.zh.mdx"))).isFile()).toBe(true);
-    expect((await stat(join(workspace, ".lion-report", "guide.en.mdx"))).isFile()).toBe(true);
-    expect((await stat(join(workspace, ".lion-report", "showcase.svg"))).isFile()).toBe(true);
-
-    const capGuideCheck = makeIo(workspace);
-    expect(
-      await runCli(
-        ["check", ".lion-report/guide.zh.mdx", "--alt", ".lion-report/guide.en.mdx", "--json"],
-        capGuideCheck.io,
-      ),
-    ).toBe(0);
+    expect(await readdir(join(workspace, ".lion-report"))).toEqual(["config.json"]);
 
     const cap2 = makeIo(workspace);
     expect(await runCli(["init"], cap2.io)).toBe(2);
@@ -420,5 +410,125 @@ describe("Cordis ReportService effect lifecycle", () => {
     expect(report.toPipelineHooks().staticComponents).toEqual([]);
 
     await ctx.fiber.dispose();
+  });
+
+  it("supports custom Tier-2 template starter.mdx in init, enforces Tier-3 staticComponent override over Tier-4, and excludes node_modules from plugin file watch", async () => {
+    const customTplDir = join(workspace, ".lion-report", "templates", "deck-note");
+    await mkdir(customTplDir, { recursive: true });
+    await writeFile(
+      join(customTplDir, "manifest.json"),
+      JSON.stringify({
+        schemaVersion: "0.1",
+        id: "@local/deck-note",
+        kind: "template",
+        version: "0.1.0",
+        description: "Custom template with starter",
+        license: "MIT",
+        author: "local",
+        engines: { lionReport: ">=0.1.0 <0.2.0", tokenContract: "0.1" },
+        defaultToc: false,
+      }),
+      "utf8",
+    );
+    await writeFile(
+      join(customTplDir, "layout.liquid"),
+      '<article class="deck-note"><h1>{{ title }}</h1>{% region content %}</article>\n',
+      "utf8",
+    );
+    await writeFile(join(customTplDir, "style.css"), ".deck-note { padding: 12px; }\n", "utf8");
+    await writeFile(
+      join(customTplDir, "starter.mdx"),
+      '---\ntitle: "Custom Deck Starter"\nlang: en\ntemplate: deck-note\n---\n\nCustom starter body.\n',
+      "utf8",
+    );
+
+    const capMissing = makeIo(workspace);
+    expect(await runCli(["init", "--template", "no-such-tpl"], capMissing.io)).toBe(2);
+    expect(capMissing.stderr.join("")).toContain("asset-not-found");
+
+    const capInit = makeIo(workspace);
+    expect(await runCli(["init", "--template", "deck-note", "--lang", "zh"], capInit.io)).toBe(0);
+    const reportText = await readFile(join(workspace, "report.mdx"), "utf8");
+    expect(reportText).toContain("Custom Deck Starter");
+    expect(reportText).toContain("lang: zh");
+
+    // Tier-3 staticComponent overriding Tier-4 Badge requires override: true and wins over Tier-4
+    const localPlugin = join(workspace, "override-badge.ts");
+    const nmPkgDir = join(workspace, "node_modules", "dummy-lr-plugin");
+    await mkdir(nmPkgDir, { recursive: true });
+    await writeFile(
+      join(nmPkgDir, "package.json"),
+      JSON.stringify({
+        name: "dummy-lr-plugin",
+        version: "0.1.0",
+        type: "module",
+        exports: "./index.js",
+      }),
+      "utf8",
+    );
+    await writeFile(join(nmPkgDir, "index.js"), "export default function () {}\n", "utf8");
+
+    await writeFile(
+      localPlugin,
+      [
+        "export default function (ctx, cfg) {",
+        "  ctx.report.registerStaticComponent({",
+        '    id: "@plugin/custom-badge",',
+        '    tagName: "Badge",',
+        '    componentKind: "inline",',
+        '    description: "Overridden badge",',
+        '    slots: "inline-text",',
+        '    tokens: ["colors.primary"],',
+        "    override: Boolean(cfg?.allowOverride),",
+        '    jsonSchema: { type: "object", additionalProperties: false, properties: {} },',
+        '    render(_props, slotHtml) { return `<strong class="tier3-badge">${slotHtml}</strong>`; },',
+        "  });",
+        "}",
+      ].join("\n"),
+      "utf8",
+    );
+
+    await writeFile(
+      join(workspace, ".lion-report", "config.json"),
+      JSON.stringify({
+        schemaVersion: "0.1",
+        root: true,
+        plugins: [["./override-badge.ts", { allowOverride: false }], "dummy-lr-plugin"],
+      }),
+      "utf8",
+    );
+    await writeFile(
+      join(workspace, "use-badge.mdx"),
+      '---\ntitle: "Badge Test"\n---\n\nHello <Badge>ok</Badge>\n',
+      "utf8",
+    );
+
+    const capNoOverride = makeIo(workspace);
+    expect(await runCli(["check", "use-badge.mdx"], capNoOverride.io)).toBe(1);
+    expect(capNoOverride.stderr.join("")).toContain("component-override-forbidden");
+
+    await writeFile(
+      join(workspace, ".lion-report", "config.json"),
+      JSON.stringify({
+        schemaVersion: "0.1",
+        root: true,
+        plugins: [["./override-badge.ts", { allowOverride: true }], "dummy-lr-plugin"],
+      }),
+      "utf8",
+    );
+    const { CordisPluginHost } = await import("../../src/cordis/plugin-host.ts");
+    const { loadReportConfig } = await import("../../src/core/config/index.ts");
+    const host = new CordisPluginHost({ projectRoot: workspace });
+    try {
+      await host.syncWithConfig(await loadReportConfig({ projectRoot: workspace }));
+      expect(host.getWatchedPluginFiles()).toEqual([localPlugin]);
+    } finally {
+      await host.dispose();
+    }
+
+    const badgeOut = join(workspace, "badge-out.html");
+    const capOk = makeIo(workspace);
+    expect(await runCli(["build", "use-badge.mdx", "-o", badgeOut], capOk.io)).toBe(0);
+    expect(await readFile(badgeOut, "utf8")).toContain('<strong class="tier3-badge">ok</strong>');
   });
 });

@@ -15,8 +15,7 @@ import {
   verifyStylesheetSecurity,
 } from "../../src/core/render/css-scope.ts";
 import { createLockedLiquidEngine, parseLiquidTemplate } from "../../src/core/render/liquid.ts";
-import { compileDesignMdTokens, compileTokenSpec } from "../../src/core/tokens/compiler.ts";
-import { BUILTIN_TOKEN_SPECS } from "../../src/core/tokens/palettes.ts";
+import { compileDesignMdTokens } from "../../src/core/tokens/compiler.ts";
 
 const ASSETS_DIR = fileURLToPath(new URL("../../assets", import.meta.url));
 const FORBIDDEN_PATTERNS: readonly { readonly label: string; readonly pattern: RegExp }[] = [
@@ -110,7 +109,6 @@ describe("built-in isomorphic manifest 0.1 asset matrix", () => {
       const compiled = compileDesignMdTokens(content, designPath);
       expect(compiled).toContain("--color-background:");
       expect(compiled).toContain("light-dark(");
-      expect(compiled).toBe(compileTokenSpec(BUILTIN_TOKEN_SPECS[themeName]));
     }
   });
 

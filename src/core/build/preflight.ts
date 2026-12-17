@@ -26,7 +26,6 @@ import { resolveBuildAssets } from "./asset-stage.ts";
 import { assembleRenderContext } from "./context.ts";
 import type { ReportRenderContext } from "./context.ts";
 import { errnoStyleCode } from "./fs-utils.ts";
-import { escapeBareBraces } from "./mdx-preprocess.ts";
 
 export interface CheckReportOptions {
   readonly entryPath: string;
@@ -224,21 +223,18 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     altLang = pair.altLang;
   }
 
-  const protectMath = (hooks.syntaxExtensions ?? []).some((ext) => ext.protectMathBracesInMd);
-  const primaryBody =
-    entryExt === ".md" ? escapeBareBraces(parsed.body, { protectMath }) : parsed.body;
-  const altBody =
-    altParsed === undefined
-      ? ""
-      : altExt === ".md"
-        ? escapeBareBraces(altParsed.body, { protectMath })
-        : altParsed.body;
+  const primaryMode = entryExt === ".md" ? "md" : "mdx";
+  const altMode = altExt === ".md" ? "md" : "mdx";
+  const primaryBody = parsed.body;
+  const altBody = altParsed === undefined ? "" : altParsed.body;
 
   const primaryGate = runGate(primaryBody, resolvedAssets.catalog, {
+    mode: primaryMode,
     syntaxExtensions: hooks.syntaxExtensions,
   });
   const altGate = bilingual
     ? runGate(altBody, resolvedAssets.catalog, {
+        mode: altMode,
         syntaxExtensions: hooks.syntaxExtensions,
       })
     : undefined;
@@ -288,9 +284,13 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
   const primaryMediaBySrc = new Map(primaryInlined.map((m) => [m.rawSrc, m.dataUri]));
   const altMediaBySrc = new Map(altInlined.map((m) => [m.rawSrc, m.dataUri]));
 
-  const primaryToc = extractTocEntries(primaryBody, { langPrefix: bilingual ? lang : undefined });
+  const primaryToc = extractTocEntries(primaryGate.ast, {
+    langPrefix: bilingual ? lang : undefined,
+  });
   const altToc =
-    bilingual && altLang !== undefined ? extractTocEntries(altBody, { langPrefix: altLang }) : [];
+    bilingual && altLang !== undefined
+      ? extractTocEntries(altGate?.ast, { langPrefix: altLang })
+      : [];
   const context = assembleRenderContext({
     bilingual,
     primaryFrontmatter: parsed.frontmatter,

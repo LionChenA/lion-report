@@ -28,6 +28,7 @@ export interface CordisPluginHostOptions {
 interface NormalizedPluginEntry {
   readonly key: string;
   readonly rawSpec: string;
+  readonly isLocalFile: boolean;
   readonly resolvedFilePath?: string | undefined;
   readonly loadTarget: string;
   readonly config: Readonly<Record<string, unknown>> | undefined;
@@ -320,6 +321,7 @@ export class CordisPluginHost {
       entries.push({
         key,
         rawSpec,
+        isLocalFile: isLocalPathSpec(rawSpec),
         resolvedFilePath: resolved.resolvedFilePath,
         loadTarget: resolved.loadTarget,
         config: rawCfg,
@@ -458,7 +460,7 @@ export class CordisPluginHost {
   getWatchedPluginFiles(): readonly string[] {
     const paths = new Set<string>();
     for (const mounted of this.externalPlugins.values()) {
-      if (mounted.entry.resolvedFilePath !== undefined) {
+      if (mounted.entry.isLocalFile && mounted.entry.resolvedFilePath !== undefined) {
         paths.add(mounted.entry.resolvedFilePath);
       }
     }

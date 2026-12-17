@@ -120,8 +120,10 @@ export const SHIKI_DUAL_THEME_CSS = [
   ".lr-code-header { display: flex; align-items: center; justify-content: space-between; padding: 0.35rem 0.75rem; border-bottom: 1px solid var(--color-border); background: var(--color-muted); font-family: var(--font-mono, monospace); font-size: 0.75rem; color: var(--color-muted-foreground); }",
   ".lr-copy-btn { appearance: none; border: 1px solid var(--color-border); border-radius: var(--rounded-sm, 4px); background: var(--color-card); color: var(--color-foreground); font-family: inherit; font-size: 0.75rem; padding: 0.15rem 0.5rem; cursor: pointer; }",
   ".lr-code-block pre { margin: 0; padding: 0.85rem 1rem; overflow-x: auto; font-family: var(--font-mono, monospace); font-size: var(--text-mono-size, 0.875rem); line-height: var(--text-mono-leading, 1.55); background: transparent !important; }",
-  "html[data-theme='dark'] .shiki, html[data-theme='dark'] .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; }",
-  "@media (prefers-color-scheme: dark) { html:not([data-theme='light']) .shiki, html:not([data-theme='light']) .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; } }",
+  "@media screen { html[data-theme='dark'] .shiki, html[data-theme='dark'] .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; } }",
+  "@media screen and (prefers-color-scheme: dark) { html:not([data-theme='light']) .shiki, html:not([data-theme='light']) .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; } }",
+  "@media print { html[data-print-force-light='false'][data-theme='dark'] .shiki, html[data-print-force-light='false'][data-theme='dark'] .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; } }",
+  "@media print and (prefers-color-scheme: dark) { html[data-print-force-light='false']:not([data-theme='light']) .shiki, html[data-print-force-light='false']:not([data-theme='light']) .shiki span { color: var(--shiki-dark) !important; background-color: transparent !important; } }",
 ].join("\n");
 
 function escapeHtml(raw: string): string {

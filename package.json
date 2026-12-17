@@ -56,9 +56,8 @@
     "lint": "oxlint --deny-warnings src tests scripts",
     "fmt": "oxfmt src tests scripts",
     "fmt:check": "oxfmt --check src tests scripts",
-    "sync:skill": "node scripts/sync-skill.ts",
     "verify:determinism": "node scripts/verify-determinism.ts",
-    "verify:hygiene": "node scripts/verify-hygiene.ts",
+    "verify:hygiene": "pnpm build:pkg && node scripts/verify-hygiene.ts",
     "check:reactor": "REACTOR_AGENT=1 reactor check --close",
     "pack:verify": "node scripts/verify-pack.ts"
   },

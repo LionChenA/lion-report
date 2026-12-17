@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
-import { mkdtemp, realpath, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { CordisPluginHost } from "../cordis/plugin-host.ts";
@@ -9,7 +8,11 @@ import { resolveAssetCatalog } from "../core/assets/index.ts";
 import { errnoStyleCode } from "../core/build/fs-utils.ts";
 import { checkReport } from "../core/build/preflight.ts";
 import { createBuiltinCatalog, formatCatalogPrompt } from "../core/catalog/index.ts";
-import { loadReportConfigWithMeta, loadUserCliPrefs } from "../core/config/index.ts";
+import {
+  loadReportConfigWithMeta,
+  loadUserCliPrefs,
+  parseDocumentFrontmatter,
+} from "../core/config/index.ts";
 import { LionReportError } from "../core/errors.ts";
 import { inspectSingleFileHtml } from "../core/guard/html-inspect.ts";
 import { canonicalizeBcp47, resolveUiLang } from "../core/i18n/index.ts";
@@ -20,14 +23,7 @@ import type {
 } from "../core/plugins/types.ts";
 import { compileCheckedReportToHtml } from "../core/render/compile-report.ts";
 import { assembleSingleFileHtml } from "../core/render/html-document.ts";
-import {
-  GUIDE_EN_FILENAME,
-  GUIDE_ZH_FILENAME,
-  buildProjectShowcaseBundle,
-  isGeneratedShowcaseFile,
-  materializeShowcaseFiles,
-  syncProjectGuideIfPresent,
-} from "../core/showcase/index.ts";
+import { buildProjectShowcaseBundle, materializeShowcaseFiles } from "../core/showcase/index.ts";
 import type { Diagnostic, ReportLang } from "../core/types.ts";
 import {
   WORKBENCH_CLIENT_PUBLIC_PATH,
@@ -38,12 +34,11 @@ import {
   withLocalizedWorkbenchLabels,
 } from "./workbench.ts";
 
+const SELF_FILE_PATH = fileURLToPath(import.meta.url);
 const PACKAGE_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const DIST_WORKBENCH_CLIENT = join(PACKAGE_ROOT, "dist", "vite", "workbench-client.js");
-const SRC_WORKBENCH_CLIENT = join(PACKAGE_ROOT, "src", "vite", "workbench-client.ts");
-const WORKBENCH_CLIENT_DISK_PATH = existsSync(DIST_WORKBENCH_CLIENT)
-  ? DIST_WORKBENCH_CLIENT
-  : SRC_WORKBENCH_CLIENT;
+const WORKBENCH_CLIENT_DISK_PATH = fileURLToPath(
+  new URL(`./workbench-client${extname(SELF_FILE_PATH)}`, import.meta.url),
+);
 
 export interface LionReportVitePluginOptions {
   readonly entryPath?: string | undefined;
@@ -241,6 +236,8 @@ export async function createLionReportVitePlugin(
 
   let currentPureHtml = "";
   let previousSignature: string | undefined;
+  let previousCss: string | undefined;
+  let previousProvenance: string | undefined;
   let lastHadError = false;
   let activeHooks: PipelineHooks = {};
   let currentSnapshot: DevWorkbenchSnapshot = withLocalizedWorkbenchLabels({
@@ -270,28 +267,6 @@ export async function createLionReportVitePlugin(
   async function ensureGuideEntryPaths(
     mergedHooks: PipelineHooks,
   ): Promise<{ readonly primaryPath: string; readonly secondaryPath: string }> {
-    const projectLionDir = join(projectRoot, ".lion-report");
-    const existingZh = join(projectLionDir, GUIDE_ZH_FILENAME);
-    const existingEn = join(projectLionDir, GUIDE_EN_FILENAME);
-
-    if (existsSync(existingZh) || existsSync(existingEn)) {
-      const synced = await syncProjectGuideIfPresent({
-        projectRoot,
-        builtinAssetsDir: options.builtinAssetsDir,
-        configPath,
-        hooks: mergedHooks,
-        ignoreEngines: options.ignoreEngines,
-        template: overrideTemplate,
-        theme: overrideTheme,
-      });
-      const zh = synced?.guideZhPath ?? existingZh;
-      const en = synced?.guideEnPath ?? existingEn;
-      const preferEn = overrideLang !== undefined && !overrideLang.toLowerCase().startsWith("zh");
-      return preferEn
-        ? { primaryPath: en, secondaryPath: zh }
-        : { primaryPath: zh, secondaryPath: en };
-    }
-
     if (tempShowcaseDir === undefined) {
       tempShowcaseDir = await realpath(
         await mkdtemp(join(tmpdir(), `lion-report-cache-guide-${String(process.pid)}-`)),
@@ -332,14 +307,6 @@ export async function createLionReportVitePlugin(
       const mergedHooks = mergePipelineHooks(host.getHooks(), options.hooks);
       activeHooks = mergedHooks;
 
-      await syncProjectGuideIfPresent({
-        projectRoot,
-        builtinAssetsDir: options.builtinAssetsDir,
-        configPath,
-        hooks: mergedHooks,
-        ignoreEngines: options.ignoreEngines,
-      });
-
       let targetEntry: string;
       let targetAlt: string | undefined;
       if (activeMode === "guide" || entryPath === undefined) {
@@ -354,19 +321,13 @@ export async function createLionReportVitePlugin(
           overrideLang !== undefined &&
           overrideLang !== options.lang
         ) {
-          const probe = await checkReport({
-            entryPath: targetEntry,
-            altPath: targetAlt,
-            theme: overrideTheme,
-            template: overrideTemplate,
-            configPath,
-            projectRoot,
-            builtinAssetsDir: options.builtinAssetsDir,
-            hooks: mergedHooks,
-            ignoreEngines: options.ignoreEngines,
-          });
-          if (probe.altLang === overrideLang) {
-            targetEntry = altPath ?? targetEntry;
+          const altDoc = parseDocumentFrontmatter(await readFile(targetAlt, "utf8"), targetAlt);
+          const declaredAltLang = altDoc.frontmatter.lang;
+          if (
+            declaredAltLang !== undefined &&
+            canonicalizeBcp47(declaredAltLang) === overrideLang
+          ) {
+            targetEntry = targetAlt;
             targetAlt = entryPath;
           }
         }
@@ -435,33 +396,42 @@ export async function createLionReportVitePlugin(
       }
 
       const nextSignature = computeBodyStructureSignature(compiled.html);
-      const isCssOnlyChange =
+      const nextCss = extractInlineCssFromHtml(compiled.html);
+      const nextProvenance = extractAssetsProvenanceFromHtml(compiled.html);
+      const isBodyUnchanged =
         broadcast &&
         !lastHadError &&
         previousSignature !== undefined &&
         nextSignature === previousSignature;
+      const isCssOrProvenanceChanged =
+        nextCss !== previousCss || nextProvenance !== previousProvenance;
 
       // Always keep in-memory `currentPureHtml` synced so subsequent `F5` reloads never serve stale CSS!
       currentPureHtml = compiled.html;
       previousSignature = nextSignature;
+      previousCss = nextCss;
+      previousProvenance = nextProvenance;
       lastHadError = false;
 
       if (broadcast && activeServer !== undefined) {
-        if (isCssOnlyChange && workbenchEnabled) {
-          activeServer.ws.send({
-            type: "custom",
-            event: WORKBENCH_EVENT_CSS_UPDATE,
-            data: {
-              css: extractInlineCssFromHtml(compiled.html),
-              assetsProvenance: extractAssetsProvenanceFromHtml(compiled.html),
-              snapshot: nextSnapshot,
-            },
-          });
-          activeServer.ws.send({
-            type: "custom",
-            event: WORKBENCH_EVENT_SNAPSHOT,
-            data: nextSnapshot,
-          });
+        if (isBodyUnchanged && workbenchEnabled) {
+          if (isCssOrProvenanceChanged) {
+            activeServer.ws.send({
+              type: "custom",
+              event: WORKBENCH_EVENT_CSS_UPDATE,
+              data: {
+                css: nextCss,
+                assetsProvenance: nextProvenance,
+                snapshot: nextSnapshot,
+              },
+            });
+          } else {
+            activeServer.ws.send({
+              type: "custom",
+              event: WORKBENCH_EVENT_SNAPSHOT,
+              data: nextSnapshot,
+            });
+          }
         } else {
           if (workbenchEnabled) {
             activeServer.ws.send({
@@ -572,10 +542,6 @@ export async function createLionReportVitePlugin(
     if (disposed) return;
     if (changedPath !== undefined) {
       const abs = resolve(changedPath);
-      const lionDir = join(projectRoot, ".lion-report");
-      if (activeMode === "product" && isGeneratedShowcaseFile(abs, lionDir)) {
-        return;
-      }
       if (host.getWatchedPluginFiles().includes(abs)) {
         pendingPluginReloadPaths.add(abs);
       }
@@ -624,9 +590,6 @@ export async function createLionReportVitePlugin(
       return {
         appType: "custom",
         server: {
-          watch: {
-            useFsEvents: false,
-          },
           fs: {
             allow: [...allowSet],
           },

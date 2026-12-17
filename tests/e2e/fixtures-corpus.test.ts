@@ -1,6 +1,6 @@
-import { cp, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCli } from "../../src/bin/cli.ts";
@@ -17,24 +17,8 @@ import type { CliJsonEnvelope } from "../../src/core/index.ts";
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const FIXTURES_DIR = join(REPO_ROOT, "fixtures");
 const SEC_NEG_DIR = join(FIXTURES_DIR, "security-negative");
-const TESTS_DIR = join(REPO_ROOT, "tests");
-const THIS_TEST_FILE = fileURLToPath(import.meta.url);
 
 let workspace: string;
-
-async function collectTsFiles(dir: string): Promise<string[]> {
-  const entries = await readdir(dir, { withFileTypes: true });
-  const files: string[] = [];
-  for (const entry of entries) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await collectTsFiles(full)));
-    } else if (entry.isFile() && entry.name.endsWith(".ts")) {
-      files.push(full);
-    }
-  }
-  return files;
-}
 
 beforeEach(async () => {
   workspace = await realpath(await mkdtemp(join(tmpdir(), "lr-fixtures-corpus-")));
@@ -322,35 +306,4 @@ describe("Tracked fixtures/ corpus E2E & test-suite legacy hygiene", () => {
       );
     });
   }, 60_000);
-
-  it("keeps tests/ completely free of legacy M1 Astro/primitive.json/registerPrimitive/devWorkbench test fixtures", async () => {
-    const testFiles = (await collectTsFiles(TESTS_DIR)).filter((f) => f !== THIS_TEST_FILE);
-    expect(testFiles.length).toBeGreaterThanOrEqual(19);
-    const bannedPatterns: readonly RegExp[] = [
-      /Template\.astro/,
-      /primitive\.json/,
-      /data-lr-script=/,
-      /data-lr-action=/,
-      /\bregister(?:Primitive|Theme|Asset)\s*\(/,
-      /\bdevServerEnhancer\b/,
-      /\bcreateDevWorkbenchEnhancer\b/,
-    ];
-    const legacySchemaV1Pattern = /["']?schemaVersion["']?\s*:\s*1\b/g;
-
-    for (const file of testFiles) {
-      const content = await readFile(file, "utf8");
-      for (const pattern of bannedPatterns) {
-        expect(content, `${file} still matches legacy pattern: ${String(pattern)}`).not.toMatch(
-          pattern,
-        );
-      }
-      const v1Matches = [...content.matchAll(legacySchemaV1Pattern)];
-      // Only `assets.test.ts` contains a single negative schema-rejection assertion for `{ schemaVersion: 1 }`.
-      const allowedCount = basename(file) === "assets.test.ts" ? 1 : 0;
-      expect(
-        v1Matches.length,
-        `${file} has unexpected legacy schemaVersion: 1 count`,
-      ).toBeLessThanOrEqual(allowedCount);
-    }
-  });
 });

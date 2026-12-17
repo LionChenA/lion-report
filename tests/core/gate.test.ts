@@ -240,4 +240,33 @@ describe("safe mdx hard gate", () => {
       { kind: "figure", src: "./b.png", alt: "B", line: 3, column: 1 },
     ]);
   });
+
+  it("gates pure CommonMark .md raw HTML nodes case-insensitively across single- and multi-line blocks", () => {
+    const catalog = createBuiltinCatalog();
+    expect(
+      runGate(
+        '<DETAILS open title="ok"><!-- comment --><SUMMARY>Hi</SUMMARY></DETAILS>\n',
+        catalog,
+        { mode: "md" },
+      ).ok,
+    ).toBe(true);
+    expect(
+      runGate("<details><script>evil()</script></details>\n", catalog, {
+        mode: "md",
+      }).diagnostics.map((d) => d.code),
+    ).toEqual(["html-tag-forbidden"]);
+    expect(
+      runGate("<DIV>block</DIV>\n", catalog, { mode: "md" }).diagnostics.map((d) => d.code),
+    ).toEqual(["html-tag-forbidden"]);
+    expect(
+      runGate("<Callout>mdx only</Callout>\n", catalog, { mode: "md" }).diagnostics.map(
+        (d) => d.code,
+      ),
+    ).toEqual(["unknown-tag"]);
+    expect(
+      runGate('<details class="x" onclick="y" client:load>z</details>\n', catalog, {
+        mode: "md",
+      }).diagnostics.map((d) => d.code),
+    ).toEqual(["html-attr-forbidden", "event-attr-forbidden", "client-directive-forbidden"]);
+  });
 });

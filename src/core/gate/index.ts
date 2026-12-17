@@ -10,6 +10,7 @@ export { L3_TAGS, parseBody, stripFrontmatter, tryParseBody } from "./ast.ts";
 export { extractAttrValue, type JsonValue, type PropExtraction } from "./estree.ts";
 
 export interface RunGateOptions {
+  readonly mode?: "md" | "mdx" | undefined;
   readonly syntaxExtensions?: readonly SyntaxExtension[] | undefined;
 }
 
@@ -87,13 +88,16 @@ function walk(node: MdNode, ctx: GateContext, insideBlockPrimitive: boolean): vo
   }
 }
 
-/** Safe MDX AST hard gate (S-01): parse-only, zero user-JS execution, unist-positioned diagnostics. */
+/** Safe MDX / CommonMark AST hard gate (S-01): parse-only, zero user-JS execution, unist-positioned diagnostics. */
 export function runGate(
   source: string,
   catalog: ReportCatalog,
   options?: RunGateOptions,
 ): GateResult {
-  const parsed = tryParseBody(source, { syntaxExtensions: options?.syntaxExtensions });
+  const parsed = tryParseBody(source, {
+    mode: options?.mode,
+    syntaxExtensions: options?.syntaxExtensions,
+  });
   if (!parsed.ok) {
     return {
       ok: false,

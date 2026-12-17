@@ -49,13 +49,11 @@ export function loadInlinedKatexStylesheet(): string {
 }
 
 /**
- * Registers `remark-math` (`singleDollarTextMath: true`) before `remark-mdx` and instructs
- * `.md` bare-brace escaping to preserve `$...$` and `$$...$$` spans.
+ * Registers `remark-math` (`singleDollarTextMath: true`) on the unified parser pipeline.
  */
 export function createKatexSyntaxExtension(): SyntaxExtension {
   return {
     id: "lion-report:builtin-katex-syntax",
-    protectMathBracesInMd: true,
     applyParser(processor): void {
       processor.use(remarkMath, { singleDollarTextMath: true });
     },

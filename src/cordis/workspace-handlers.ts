@@ -1,20 +1,14 @@
 import { resolve } from "node:path";
-import {
-  BUILTIN_COMPONENT_EXAMPLES,
-  loadPrimitiveFromComponentAsset,
-  primitiveFromStaticDescriptor,
-} from "../core/catalog/index.ts";
+import { assembleResolvedPrimitiveCatalog } from "../core/catalog/index.ts";
 import {
   LionReportError,
   cleanTempWorkspaces,
-  createReportCatalog,
   exportCatalogJsonSchema,
   formatCatalogPrompt,
   initReportWorkspace,
   resolveAssetCatalog,
 } from "../core/index.ts";
-import type { PrimitiveDefinition, ResolvedAsset } from "../core/index.ts";
-import type { InitTemplateName } from "../core/workspace/index.ts";
+import type { ResolvedAsset } from "../core/index.ts";
 import { formatCliJsonEnvelope, formatCliSuccessText } from "./cli-format.ts";
 import type { CordisPluginHost } from "./plugin-host.ts";
 import { parseLangOption, resolveEffectiveHooks, syncHostForProject } from "./report-handlers.ts";
@@ -26,15 +20,6 @@ export interface InitFlags {
   readonly uiLang?: string | undefined;
   readonly force?: boolean | undefined;
   readonly json?: boolean | undefined;
-}
-
-function parseInitTemplate(template: string | undefined): InitTemplateName | undefined {
-  if (template === undefined || template === "brief" || template === "research") return template;
-  throw new LionReportError({
-    code: "invalid-option",
-    exitCode: 2,
-    message: `Invalid --template value "${template}"; expected "brief" or "research".`,
-  });
 }
 
 export async function runCatalogCommand(input: {
@@ -72,22 +57,9 @@ export async function runCatalogCommand(input: {
     ignoreEngines,
   });
 
-  const componentPrimitives: PrimitiveDefinition[] = [];
-  for (const compAsset of assetCatalog.components.values()) {
-    componentPrimitives.push(
-      await loadPrimitiveFromComponentAsset(
-        compAsset,
-        BUILTIN_COMPONENT_EXAMPLES[compAsset.manifest.tagName],
-      ),
-    );
-  }
-  const staticPrimitives = (hooks.staticComponents ?? []).map((desc) =>
-    primitiveFromStaticDescriptor(desc),
-  );
-
-  const allPrimitives = [...staticPrimitives, ...componentPrimitives];
-  const catalog = createReportCatalog(allPrimitives, {
-    allowOverrideNames: new Set(allPrimitives.map((def) => def.name)),
+  const catalog = await assembleResolvedPrimitiveCatalog({
+    componentAssets: assetCatalog.components.values(),
+    staticComponents: hooks.staticComponents,
   });
 
   if (input.jsonSchema === true) {
@@ -105,12 +77,12 @@ export async function runInitCommand(input: {
   const startedAt = Date.now();
   const result = await initReportWorkspace({
     targetDir: input.dir === undefined ? input.cwd : resolve(input.cwd, input.dir),
-    template: parseInitTemplate(input.options.template),
+    template: input.options.template,
     lang: parseLangOption(input.options.lang),
     force: input.options.force === true,
     userConfigDir: input.userConfigDir,
   });
-  const summary = `scaffolded ${result.reportPath} + .lion-report/guide.{zh,en}.mdx (${result.template}, ${result.lang})`;
+  const summary = `scaffolded ${result.reportPath} + ${result.configPath} (${result.template}, ${result.lang})`;
   if (input.options.json === true) {
     return formatCliJsonEnvelope({
       ok: true,

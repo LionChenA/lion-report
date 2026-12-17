@@ -15,7 +15,7 @@ export const SHOWCASE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="720"
   <text x="276" y="80" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#FFFFFF">Safe MDX</text>
   <text x="276" y="102" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#F8F6F1">Ajv 2020-12</text>
   <text x="456" y="80" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#EDEAE2">Pure Liquid</text>
-  <text x="456" y="102" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#B0ABA0">PostCSS + Shiki</text>
+  <text x="456" y="102" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#B0ABA0">Lightning CSS + Shiki</text>
   <text x="630" y="80" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#0E1922">report.html</text>
   <text x="630" y="102" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#1A1917">CSP + Guard</text>
 </svg>
@@ -170,7 +170,7 @@ ${
 > ${zh ? "引用块基准：所有标题、表格数字（tabular-nums）与卡片圆角均消费 L1 语义变量，支持打印自动浅色与折叠块自动展开。" : "Blockquote benchmark: headings, tabular numerals, and radii consume L1 tokens with automatic print-light and details expansion."}
 
 1. ${zh ? "前置门禁：Frontmatter + 4 级密封资产 + 闭集 Safe MDX AST 校验" : "Fail-fast preflight: Frontmatter + 4-tier hermetic assets + closed-catalog Safe MDX gate"}
-2. ${zh ? "纯 JS 编译：4 点锁定 Liquid 沙箱 + PostCSS `<lr-*>` 作用域隔离 + 按需 Shiki/KaTeX" : "Pure-JS compile: 4-point Liquid sandbox + PostCSS `<lr-*>` scoping + lazy Shiki/KaTeX"}
+2. ${zh ? "纯 JS 编译：4 点锁定 Liquid 沙箱 + Lightning CSS `<lr-*>` 作用域隔离 + 按需 Shiki/KaTeX" : "Pure-JS compile: 4-point Liquid sandbox + Lightning CSS `<lr-*>` scoping + lazy Shiki/KaTeX"}
 3. ${zh ? "纯度守卫：parse5 Single-File Guard + SHA-256 CSP 校验通过后同目录原子落盘" : "Purity guard: parse5 Single-File Guard + SHA-256 CSP verified before atomic file rename"}
 
 \`\`\`html

@@ -510,7 +510,7 @@ export function inspectSingleFileHtml(html: string): readonly Diagnostic[] {
           `data-lr-playground attribute found on <${name}>`,
           "Dev workbench hooks must never leak into the built report.",
         );
-      } else if (attrName.startsWith("data-astro-") && !attrName.startsWith("data-astro-cid-")) {
+      } else if (attrName.startsWith("data-astro-")) {
         pushGuardFailure(
           diagnostics,
           TAG_ISLAND,

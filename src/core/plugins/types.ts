@@ -1,3 +1,4 @@
+import type { L1BehaviorName } from "../behaviors/generated-bundles.ts";
 import type { Diagnostic, PrimitiveKind, SlotRule } from "../types.ts";
 
 /**
@@ -8,9 +9,7 @@ import type { Diagnostic, PrimitiveKind, SlotRule } from "../types.ts";
 
 export interface SyntaxExtension {
   readonly id: string;
-  /** When true, `.md` bare-brace escaping preserves `$...$` and `$$...$$` spans before `remarkMdx`. */
-  readonly protectMathBracesInMd?: boolean | undefined;
-  /** Registers unified/remark parser plugins prior to `remarkMdx`. */
+  /** Registers unified/remark parser plugins (prior to `remarkMdx` in `.mdx` mode). */
   applyParser(processor: { use: (...args: readonly unknown[]) => unknown }): void;
 }
 
@@ -80,7 +79,7 @@ export interface StaticComponentDescriptor {
   readonly description: string;
   readonly slots: SlotRule;
   readonly tokens: readonly string[];
-  readonly behaviors?: readonly string[] | undefined;
+  readonly behaviors?: readonly L1BehaviorName[] | undefined;
   readonly override?: boolean | undefined;
   readonly jsonSchema: Readonly<Record<string, unknown>>;
   readonly styleCss?: string | undefined;

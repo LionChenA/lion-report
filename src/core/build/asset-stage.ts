@@ -6,26 +6,16 @@ import {
   verifyTemplateRequiredComponents,
 } from "../assets/index.ts";
 import type { ResolvedAssetCatalog } from "../assets/index.ts";
-import {
-  BUILTIN_COMPONENT_EXAMPLES,
-  createReportCatalog,
-  loadPrimitiveFromComponentAsset,
-  primitiveFromStaticDescriptor,
-} from "../catalog/index.ts";
+import { assembleResolvedPrimitiveCatalog } from "../catalog/index.ts";
 import { resolveEffectiveBuildOptions } from "../config/index.ts";
 import type { CliBuildFlags, EffectiveBuildOptions } from "../config/index.ts";
 import { LionReportError } from "../errors.ts";
 import type { PipelineHooks } from "../plugins/types.ts";
-import {
-  deriveComponentHostTag,
-  scopeComponentStylesheet,
-  verifyStylesheetSecurity,
-} from "../render/css-scope.ts";
+import { verifyStylesheetSecurity } from "../render/css-scope.ts";
 import { createLockedLiquidEngine, parseLiquidTemplate } from "../render/liquid.ts";
-import { BUILTIN_TOKEN_SPECS, compileDesignMdTokens, compileTokenSpec } from "../tokens/index.ts";
+import { compileDesignMdTokens } from "../tokens/index.ts";
 import type {
   Diagnostic,
-  PrimitiveDefinition,
   ReportCatalog,
   ReportConfig,
   ReportFrontmatter,
@@ -150,29 +140,14 @@ export async function resolveBuildAssets(
     templateDefaultTheme: templateAsset.manifest.defaultTheme,
   });
 
-  let themeAsset: ResolvedAsset<ThemeManifest> | undefined;
-  if (cliThemePath !== undefined) {
-    themeAsset =
-      assetCatalog.themes.get("@cli/design-md") ??
-      [...assetCatalog.themes.values()].find((item) => item.tier === 1);
-  } else {
-    themeAsset = lookupAssetByRef(assetCatalog.themes, effective.theme, "theme");
-  }
+  const themeAsset: ResolvedAsset<ThemeManifest> | undefined =
+    cliThemePath !== undefined
+      ? (assetCatalog.themes.get("@cli/design-md") ??
+        [...assetCatalog.themes.values()].find((item) => item.tier === 1))
+      : lookupAssetByRef(assetCatalog.themes, effective.theme, "theme");
 
-  let tokenCss: string;
-  let extraThemeCss = "";
-  if (themeAsset !== undefined) {
-    const designMdPath = themeAsset.directDesignMdPath ?? join(themeAsset.dirPath, "DESIGN.md");
-    tokenCss = compileDesignMdTokens(await readFile(designMdPath, "utf8"), designMdPath);
-    if (themeAsset.files.includes("theme.css") && themeAsset.directDesignMdPath === undefined) {
-      const themeCssPath = join(themeAsset.dirPath, "theme.css");
-      extraThemeCss = await readFile(themeCssPath, "utf8");
-      verifyStylesheetSecurity(extraThemeCss, themeCssPath);
-    }
-  } else if (effective.theme === "editorial" || effective.theme === "technical") {
-    tokenCss = compileTokenSpec(BUILTIN_TOKEN_SPECS[effective.theme]);
-  } else {
-    const message = `Theme "${effective.theme}" not found in any asset tier and is not a built-in palette`;
+  if (themeAsset === undefined) {
+    const message = `Theme "${effective.theme}" not found in any asset tier`;
     throw new LionReportError({
       code: "asset-not-found",
       exitCode: 2,
@@ -182,40 +157,20 @@ export async function resolveBuildAssets(
     });
   }
 
-  const resolvedComponentPrimitives: PrimitiveDefinition[] = [];
-  for (const compAsset of assetCatalog.components.values()) {
-    const loaded = await loadPrimitiveFromComponentAsset(
-      compAsset,
-      BUILTIN_COMPONENT_EXAMPLES[compAsset.manifest.tagName],
-    );
-    if (loaded.styleCss !== undefined) {
-      const hostTag = loaded.hostTag ?? deriveComponentHostTag(compAsset.id);
-      scopeComponentStylesheet({
-        css: loaded.styleCss,
-        hostTag,
-        componentKind: loaded.kind,
-        file: join(compAsset.dirPath, "style.css"),
-      });
-    }
-    resolvedComponentPrimitives.push(loaded);
+  const designMdPath = themeAsset.directDesignMdPath ?? join(themeAsset.dirPath, "DESIGN.md");
+  const tokenCss = compileDesignMdTokens(await readFile(designMdPath, "utf8"), designMdPath);
+  let extraThemeCss = "";
+  if (themeAsset.files.includes("theme.css") && themeAsset.directDesignMdPath === undefined) {
+    const themeCssPath = join(themeAsset.dirPath, "theme.css");
+    extraThemeCss = await readFile(themeCssPath, "utf8");
+    verifyStylesheetSecurity(extraThemeCss, themeCssPath);
   }
 
-  const staticPluginPrimitives = (input.hooks?.staticComponents ?? []).map((desc) => {
-    const def = primitiveFromStaticDescriptor(desc);
-    if (def.styleCss !== undefined && def.hostTag !== undefined) {
-      scopeComponentStylesheet({
-        css: def.styleCss,
-        hostTag: def.hostTag,
-        componentKind: def.kind,
-        file: desc.id,
-      });
-    }
-    return def;
+  const catalog = await assembleResolvedPrimitiveCatalog({
+    componentAssets: assetCatalog.components.values(),
+    staticComponents: input.hooks?.staticComponents,
+    validateStylesheets: true,
   });
-
-  const allPrimitives = [...staticPluginPrimitives, ...resolvedComponentPrimitives];
-  const allowOverrideNames = new Set(allPrimitives.map((def) => def.name));
-  const catalog = createReportCatalog(allPrimitives, { allowOverrideNames });
 
   const inlineCss = [tokenCss, BASE_STYLES, extraThemeCss]
     .filter((part) => part !== "")

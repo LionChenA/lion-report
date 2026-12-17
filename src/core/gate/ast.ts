@@ -57,20 +57,22 @@ export interface GateContext {
 }
 
 export interface ParseBodyOptions {
+  readonly mode?: "md" | "mdx" | undefined;
   readonly syntaxExtensions?: readonly SyntaxExtension[] | undefined;
 }
 
-const defaultParser = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
+const defaultMdxParser = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
+const defaultMdParser = unified().use(remarkParse).use(remarkGfm);
 
-function buildParser(syntaxExtensions: readonly SyntaxExtension[] | undefined) {
+function buildParser(mode: "md" | "mdx", syntaxExtensions: readonly SyntaxExtension[] | undefined) {
   if (syntaxExtensions === undefined || syntaxExtensions.length === 0) {
-    return defaultParser;
+    return mode === "md" ? defaultMdParser : defaultMdxParser;
   }
   const proc = unified().use(remarkParse).use(remarkGfm);
   for (const ext of syntaxExtensions) {
     ext.applyParser(proc as unknown as { use: (...args: readonly unknown[]) => unknown });
   }
-  return proc.use(remarkMdx);
+  return mode === "md" ? proc : proc.use(remarkMdx);
 }
 
 /**
@@ -133,7 +135,7 @@ export type TryParseBodyResult =
   | { readonly ok: false; readonly diagnostic: Diagnostic };
 
 export function tryParseBody(source: string, options?: ParseBodyOptions): TryParseBodyResult {
-  const parser = buildParser(options?.syntaxExtensions);
+  const parser = buildParser(options?.mode ?? "mdx", options?.syntaxExtensions);
   try {
     const root = parser.parse(stripFrontmatter(source)) as MdNode;
     return { ok: true, root };
@@ -153,9 +155,9 @@ export function tryParseBody(source: string, options?: ParseBodyOptions): TryPar
   }
 }
 
-/** Parse-only MDX pipeline; never evaluates user JavaScript (R-01 tripwire baseline). */
+/** Parse-only CommonMark/GFM (`.md`) or Safe MDX (`.mdx`) pipeline; never evaluates user JavaScript (R-01 tripwire baseline). */
 export function parseBody(source: string, options?: ParseBodyOptions): MdNode {
-  const parser = buildParser(options?.syntaxExtensions);
+  const parser = buildParser(options?.mode ?? "mdx", options?.syntaxExtensions);
   return parser.parse(stripFrontmatter(source)) as MdNode;
 }
 

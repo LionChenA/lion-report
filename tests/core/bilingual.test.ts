@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { validateBilingualPair } from "../../src/core/bilingual/pair.ts";
 import { extractTocEntries, slugifyHeading } from "../../src/core/bilingual/toc.ts";
+import { parseBody } from "../../src/core/gate/index.ts";
+
+const parseMd = (md: string) => parseBody(md, { mode: "md" });
 import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema.ts";
 import { LionReportError } from "../../src/core/errors.ts";
 import type { ReportConfig } from "../../src/core/types.ts";
@@ -127,7 +130,7 @@ describe("extractTocEntries", () => {
       "## 性能对比",
       "### 基准数据",
     ].join("\n");
-    const entries = extractTocEntries(doc);
+    const entries = extractTocEntries(parseMd(doc));
     expect(entries.map((e) => [e.id, e.text, e.depth])).toEqual([
       ["安装指南", "安装指南", 2],
       ["性能对比", "性能对比", 2],
@@ -147,23 +150,37 @@ describe("extractTocEntries", () => {
       "",
       "## Real Two",
     ].join("\n");
-    const entries = extractTocEntries(doc);
+    const entries = extractTocEntries(parseMd(doc));
     expect(entries.map((e) => e.id)).toEqual(["real-one", "real-two"]);
   });
 
   it("strips closing hashes and supports language prefixes", () => {
-    const entries = extractTocEntries("## Closed Hash ##\n### 子标题", { langPrefix: "ja" });
+    const entries = extractTocEntries(parseMd("## Closed Hash ##\n### 子标题"), {
+      langPrefix: "ja",
+    });
     expect(entries[0]?.id).toBe("ja-closed-hash");
     expect(entries[0]?.children[0]?.id).toBe("ja-子标题");
   });
 
   it("dedupes duplicate headings within one pane", () => {
-    const entries = extractTocEntries("## Same\n## Same\n### Same");
+    const entries = extractTocEntries(parseMd("## Same\n## Same\n### Same"));
     expect(entries.map((e) => e.id)).toEqual(["same", "same-1"]);
     expect(entries[1]?.children[0]?.id).toBe("same-2");
   });
 
   it("returns no entries for prose, h1 lines, and hash-less runs", () => {
-    expect(extractTocEntries("Just prose.\n\n- a list\n# h1 ignored\n##NoSpace")).toEqual([]);
+    expect(extractTocEntries(parseMd("Just prose.\n\n- a list\n# h1 ignored\n##NoSpace"))).toEqual(
+      [],
+    );
+  });
+
+  it("strips inline code, emphasis, and links so TOC slugs match rendered heading ids", () => {
+    const entries = extractTocEntries(
+      parseMd("## `buildReport()` & **Core** [Spec](https://example.com)\n### `step_1`"),
+    );
+    expect(entries[0]?.text).toBe("buildReport() & Core Spec");
+    expect(entries[0]?.id).toBe("buildreport-core-spec");
+    expect(entries[0]?.children[0]?.text).toBe("step_1");
+    expect(entries[0]?.children[0]?.id).toBe("step1");
   });
 });

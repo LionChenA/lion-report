@@ -263,6 +263,12 @@ function isAllowedNativeBinaryRecord(rec: PhysicalFileRecord): boolean {
 }
 
 function runHygieneAudit(): void {
+  const distRoot = join(REPO_ROOT, "dist");
+  if (!existsSync(distRoot)) {
+    throw new Error(
+      'Compiled dist/ directory is missing. Run "pnpm build:pkg" before "scripts/verify-hygiene.ts" (or run "pnpm verify:hygiene").',
+    );
+  }
   const emitJson = process.argv.includes("--json");
 
   const pkgJson = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
@@ -347,8 +353,7 @@ function runHygieneAudit(): void {
   }
 
   // Verify 100% of compiled `dist/` files are claimed by exactly 1 unit (zero gaps, zero double-claims)
-  const distRoot = join(REPO_ROOT, "dist");
-  if (existsSync(distRoot)) {
+  {
     const claimedSelfPaths = new Map<string, readonly string[]>();
     for (const rec of fileLedger.values()) {
       if (rec.packageName.startsWith("self:")) {

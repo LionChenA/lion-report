@@ -1,6 +1,6 @@
 import { formatAssetsProvenanceMeta } from "../assets/lock-state.ts";
 import type { ProvenanceAssetRecord } from "../assets/lock-state.ts";
-import { slugifyHeading } from "../bilingual/toc.ts";
+import { extractPlainText, slugifyHeading } from "../bilingual/toc.ts";
 import { buildBilingualPaneCss } from "../build/base-styles.ts";
 import type { RenderDoc, RenderTocEntry } from "../build/context.ts";
 import type { CheckReportResult } from "../build/preflight.ts";
@@ -45,16 +45,6 @@ function escapeHtmlAttr(raw: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-
-function extractPlainText(node: MdNode): string {
-  if (typeof node.value === "string") {
-    return node.value;
-  }
-  if (!Array.isArray(node.children)) {
-    return "";
-  }
-  return node.children.map(extractPlainText).join("");
 }
 
 function formatLangBadge(bcp47: string): string {
@@ -543,7 +533,10 @@ export async function compileCheckedReportToHtml(
 
   const primaryAst =
     checked.primary.ast ??
-    parseBody(checked.primary.gateBody, { syntaxExtensions: hooks.syntaxExtensions });
+    parseBody(checked.primary.gateBody, {
+      mode: checked.primary.ext === ".md" ? "md" : "mdx",
+      syntaxExtensions: hooks.syntaxExtensions,
+    });
   const primaryPaneHtml = await renderDocumentPane({
     renderDoc: checked.context.primary,
     ast: primaryAst,
@@ -561,7 +554,10 @@ export async function compileCheckedReportToHtml(
   ) {
     const altAst =
       checked.alt.ast ??
-      parseBody(checked.alt.gateBody, { syntaxExtensions: hooks.syntaxExtensions });
+      parseBody(checked.alt.gateBody, {
+        mode: checked.alt.ext === ".md" ? "md" : "mdx",
+        syntaxExtensions: hooks.syntaxExtensions,
+      });
     const altPaneHtml = await renderDocumentPane({
       renderDoc: checked.context.alt,
       ast: altAst,

@@ -10,11 +10,9 @@ phase: lattice
 
 ## Isomorphic Catalog Registration, `Ajv2020` Validation & L1 Token Binding
 
-- Every pure-data component asset (`assets/components/<Name>/` or `.lion-report/components/`) and programmatic primitive SHALL register through `defineReportPrimitive({ name, id?, kind, description, jsonSchema | propsSchema, slots, tokens, behaviors? })`, where `name` matches `/^[A-Z][A-Za-z0-9]*$/` and `tokens` lists renderer-agnostic L1 dot-paths (`colors.*`, `rounded.*`, `spacing.*`, `typography.*`) [anchors:: [src/core/catalog/index.ts](src/core/catalog/index.ts)] ^s01a01
+- Every pure-data component asset (`assets/components/<Name>/`, plugin `assetPacks`, or `.lion-report/components/`) and programmatic `staticComponent` SHALL register through `defineReportPrimitive({ name, id?, kind, description, jsonSchema | propsSchema, slots, tokens, behaviors? })` (`name` matching `/^[A-Z][A-Za-z0-9]*$/`, `tokens` listing `colors.*`, `rounded.*`, `spacing.*`, `typography.*`) and assemble in `Tier 4 -> Tier 3 -> Tier 2` order, rejecting same-tier collisions (`duplicate-primitive` exit `1`) and overrides lacking `"override": true` (`component-override-forbidden` exit `1`) [anchors:: [src/core/catalog/index.ts](src/core/catalog/index.ts)] ^s01a01
 - `BUILTIN_PRIMITIVES` SHALL load directly from `assets/components/*/{manifest.json,schema.json,template.liquid,style.css}` as pure data with zero duplicated TypeScript prop schemas, converting programmatic Zod `propsSchema` inputs automatically to Draft 2020-12 `jsonSchema` via `z.toJSONSchema()` [anchors:: [src/core/catalog/builtin.ts](src/core/catalog/builtin.ts)] ^s01a02
 - Runtime JSX literal prop validation and default population SHALL execute uniformly through `Ajv2020` (`useDefaults: true`, `additionalProperties: false`) over `jsonSchema` without mutating caller inputs [anchors:: [src/core/catalog/validator.ts](src/core/catalog/validator.ts)] ^s01a03
-
-- Duplicate primitive names within one active catalog SHALL fail with `duplicate-primitive` (`exitCode: 1`) unless explicitly permitted by cross-tier `AssetResolver` override policy (`S-02`).
 - Primitives MUST bind only Track A's 12 flat light/dark `DESIGN.md` semantic color keys, deriving soft fills and borders via native `color-mix(in oklab, ...)` and reading optional `success`/`warning` keys only via CSS fallbacks (`var(--color-success, var(--color-primary))`).
 
 ## Built-In 7-Primitive Contract (Draft 2020-12 `additionalProperties: false`)
@@ -35,7 +33,7 @@ phase: lattice
 
 ## Safe MDX AST Hard Gate & Syntax Extensions
 
-- Parse-only `unified + remark-parse + remark-gfm + syntaxExtensions + remark-mdx` gating MUST execute zero user JavaScript (`R-01` tripwire baseline), emit structured 1-indexed diagnostics `{ severity, code, message, tag?, line?, column?, hint? }`, and catch malformed JSX/Acorn syntax as `mdx-syntax-error` (`exitCode: 1`) [anchors:: [src/core/gate/index.ts](src/core/gate/index.ts)] ^s01a04
+- Parse-only `unified + remark-parse + remark-gfm + syntaxExtensions` (`.md` pure CommonMark/GFM mode) and `+ remark-mdx` (`.mdx` controlled primitive mode) gating MUST execute zero user JavaScript (`R-01` tripwire baseline), emit structured 1-indexed diagnostics `{ severity, code, message, tag?, line?, column?, hint? }`, and catch malformed `.mdx` JSX/Acorn syntax as `mdx-syntax-error` (`exitCode: 1`) [anchors:: [src/core/gate/index.ts](src/core/gate/index.ts)] ^s01a04
 
 - Mounted `SyntaxExtension` plugins (such as `remark-math` from `builtinKatexPlugin`) run before `remark-mdx`; when unmounted (`features.katex: false`), `$...$` remains plain text and bare `{...}` in `.mdx` fails the gate.
 - `mdxjsEsm` (`import`/`export`) SHALL hard-fail with `mdx-esm-forbidden`; `mdxFlowExpression` and `mdxTextExpression` SHALL hard-fail with `mdx-expression-forbidden`; any `client:*` attribute SHALL hard-fail with `client-directive-forbidden`.
@@ -43,7 +41,8 @@ phase: lattice
 
 ## Lowercase L3 HTML Allowlist, ESTree Literal Props & Slot Invariants
 
-- Only 10 lowercase L3/text HTML tags (`details`, `summary`, `kbd`, `mark`, `abbr`, `br`, `wbr`, `sub`, `sup`, `hr` with `open`/`title`/`id`) are permitted—rejecting other tags (`html-tag-forbidden`) and `on*` handlers (`event-attr-forbidden`)—while prop values MUST be JSON-compatible ESTree literals, unary `±` numbers, or JSX boolean shorthands (`non-literal-prop`) [anchors:: [src/core/gate/jsx.ts](src/core/gate/jsx.ts)] ^s01a05
+- In `.mdx` mode, only 10 lowercase L3/text HTML tags (`details`, `summary`, `kbd`, `mark`, `abbr`, `br`, `wbr`, `sub`, `sup`, `hr` with `open`/`title`/`id`) are permitted—rejecting other lowercase tags (`html-tag-forbidden`), disallowed attributes (`html-attr-forbidden`), `client:*` directives (`client-directive-forbidden`), and `on*` handlers (`event-attr-forbidden`)—while primitive props MUST be JSON-compatible ESTree literals, unary `±` numbers, or JSX boolean shorthands (`non-literal-prop`) [anchors:: [src/core/gate/jsx.ts](src/core/gate/jsx.ts)] ^s01a05
+- In `.md` mode, raw `html` nodes strip HTML comments and scan every tag across single- and multi-line HTML blocks case-insensitively against the 10-tag L3 allowlist (`open`/`title`/`id`), mapping PascalCase/catalog tags to `unknown-tag`, other non-L3 tags (including `<DIV>`/`<SCRIPT>`) to `html-tag-forbidden`, `client:*` to `client-directive-forbidden`, `on*` to `event-attr-forbidden`, and other attributes on L3 tags to `html-attr-forbidden` [anchors:: [src/core/gate/html.ts](src/core/gate/html.ts)] ^s01a06
 
 - Self-closing primitives (`slots: "none"`) receiving children SHALL fail with `slot-not-allowed`; required-slot primitives without children SHALL fail with `slot-required`.
 - `slots: "gfm-table"` without a direct GFM `table` child or `slots: "inline-text"` containing block/nested elements SHALL fail with `slot-constraint-violation`; nesting a block primitive inside another block primitive at any depth SHALL fail with `nested-block-primitive-forbidden`.

@@ -1,6 +1,6 @@
-base_code_tree = "aa66aa415e367e2b"
-base_doc_tree = "18d61a6349f1a150"
-parent_git_rev = "6e960da9e7a77b89f26bf9690e19f85c6fff8c74"
+base_code_tree = "da6cd0bec2448d06"
+base_doc_tree = "44304c97e0e287c0"
+parent_git_rev = "1f94a4281dc0275a17ad645b5f7f237da2ea5617"
 version = 1
 
 [blocks]
@@ -12,11 +12,12 @@ version = 1
 "docs/premises/P-01-context-and-boundaries.md#^p01f10" = "382f5791d6eddc5c"
 "docs/research/R-01-node24-empirical-probe.md#^r01f10" = "594a158a88f5c7cc"
 "docs/research/R-02-vanilla-pipeline-probe.md#^r02f10" = "07eb154675937178"
-"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a01" = "75d11a2b0719be95"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a01" = "35a760c19ae9fcc9"
 "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a02" = "98993a7e8c4dbfb3"
 "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a03" = "73fde724015f46c7"
-"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a04" = "060858188189bc53"
-"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a05" = "7fb9f852a2f7035f"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a04" = "3d82a85995ac7f8c"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a05" = "a44b3b2ee6f6f005"
+"docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a06" = "34201680170d5cdc"
 "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01f10" = "12a092bc9e68e58f"
 "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a01" = "bf2b975b0aa740db"
 "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a02" = "2025c3688f800879"
@@ -33,7 +34,7 @@ version = 1
 "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a13" = "21f815bed8fb1735"
 "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02f10" = "e9695d5a103ff62a"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a01" = "eefbc36a497bf250"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a02" = "72ba513669f9e46e"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a02" = "5c3bf279d7dedd28"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a03" = "614181b06b3dd1f0"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a04" = "1217d257d5b1c962"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a05" = "058d8ea542f75182"
@@ -41,11 +42,10 @@ version = 1
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a07" = "3147d75624e76101"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a08" = "4e9d2d2464b020f3"
 "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a09" = "60716a814935376f"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a10" = "b98951dc6fb6e6e2"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a11" = "673485837a20de2c"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a12" = "1b101c85add25cb2"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a13" = "27d5e6b457d4c9c4"
-"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03f10" = "ecca35ee6af8cd5e"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a10" = "2e8646897bc8c5fe"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a11" = "3307c643d3d66e46"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a12" = "c2667af75a59e965"
+"docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03f10" = "828bbddda808c648"
 
 [[edges]]
 from = "docs/decisions/D-01-primitives-and-safe-mdx.md"
@@ -182,10 +182,10 @@ to_digest = "07eb154675937178"
 
 [[edges]]
 from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a01"
-from_digest = "75d11a2b0719be95"
+from_digest = "35a760c19ae9fcc9"
 rel = "anchors"
 to = "src/core/catalog/index.ts"
-to_digest = "246be262dfb4d8f4"
+to_digest = "28afb335efd89331"
 
 [[edges]]
 from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a02"
@@ -203,17 +203,24 @@ to_digest = "996432661622bf87"
 
 [[edges]]
 from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a04"
-from_digest = "060858188189bc53"
+from_digest = "3d82a85995ac7f8c"
 rel = "anchors"
 to = "src/core/gate/index.ts"
-to_digest = "3742befdcaec1fc5"
+to_digest = "ecd02576b85b4b96"
 
 [[edges]]
 from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a05"
-from_digest = "7fb9f852a2f7035f"
+from_digest = "a44b3b2ee6f6f005"
 rel = "anchors"
 to = "src/core/gate/jsx.ts"
 to_digest = "2ccbd2e35d70b4b6"
+
+[[edges]]
+from = "docs/specs/S-01-l4-catalog-and-safe-mdx-gate.md#^s01a06"
+from_digest = "34201680170d5cdc"
+rel = "anchors"
+to = "src/core/gate/html.ts"
+to_digest = "479262393ea34a36"
 
 [[edges]]
 from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md"
@@ -283,7 +290,7 @@ from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a06"
 from_digest = "373b585ac0ac7b0b"
 rel = "anchors"
 to = "src/core/tokens/index.ts"
-to_digest = "6d10cfee90f2bd35"
+to_digest = "6c346a62b55055fc"
 
 [[edges]]
 from = "docs/specs/S-02-l1-themes-templates-bilingual-assets.md#^s02a07"
@@ -385,7 +392,7 @@ to_digest = "01c3f727738faccd"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a02"
-from_digest = "72ba513669f9e46e"
+from_digest = "5c3bf279d7dedd28"
 rel = "anchors"
 to = "src/core/workspace/index.ts"
 to_digest = "efd6ffe744518d64"
@@ -416,14 +423,14 @@ from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a06"
 from_digest = "11f4d2d8af9eec5d"
 rel = "anchors"
 to = "src/cordis/plugin-host.ts"
-to_digest = "86f3c3b88311d935"
+to_digest = "e5fef6edc4977727"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a07"
 from_digest = "3147d75624e76101"
 rel = "anchors"
 to = "src/core/render/compile-report.ts"
-to_digest = "20b61e411d466af8"
+to_digest = "b4b14b7050c543cd"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a08"
@@ -441,28 +448,21 @@ to_digest = "21e48f3891d20c8b"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a10"
-from_digest = "b98951dc6fb6e6e2"
+from_digest = "2e8646897bc8c5fe"
 rel = "anchors"
 to = "src/core/showcase/index.ts"
 to_digest = "c529e146997961d9"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a11"
-from_digest = "673485837a20de2c"
+from_digest = "3307c643d3d66e46"
 rel = "anchors"
 to = "src/vite/index.ts"
 to_digest = "cc1859f5d0ba47d9"
 
 [[edges]]
 from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a12"
-from_digest = "1b101c85add25cb2"
+from_digest = "c2667af75a59e965"
 rel = "anchors"
 to = "scripts/verify-hygiene.ts"
-to_digest = "d219f527a4b51401"
-
-[[edges]]
-from = "docs/specs/S-03-core-shell-cli-pipeline-playground.md#^s03a13"
-from_digest = "27d5e6b457d4c9c4"
-rel = "anchors"
-to = "scripts/sync-skill.ts"
-to_digest = "50d524b3215e3695"
+to_digest = "665a7273bfb13c58"

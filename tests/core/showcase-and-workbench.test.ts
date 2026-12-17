@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -169,8 +169,26 @@ describe("Schema-driven Showcase Master Guide & Vite 8 HMR Dev Workbench", () =>
         }),
       );
       await assetSnapshotReady;
-      expect(await readFile(initRes.guideZhPath, "utf8")).toContain("`MetricPill`");
-      expect(await readFile(initRes.guideEnPath, "utf8")).toContain("`MetricPill`");
+      expect(await readdir(join(workspace, ".lion-report"))).toEqual(["components", "config.json"]);
+
+      // Switching Workbench to Master Guide renders dynamic catalog (including MetricPill) without writing to .lion-report/
+      hmr.clearQueue();
+      const guideReload = hmr.waitForMessage(
+        "guide-mode-reload",
+        (m) => m["type"] === "full-reload",
+      );
+      hmr.sendCustom(WORKBENCH_EVENT_PATCH_STATE, { mode: "guide", theme: "technical" });
+      await guideReload;
+      expect(await (await fetch(handle.url)).text()).toContain("MetricPill");
+      expect(await readdir(join(workspace, ".lion-report"))).toEqual(["components", "config.json"]);
+
+      hmr.clearQueue();
+      const backToProduct = hmr.waitForMessage(
+        "product-mode-reload",
+        (m) => m["type"] === "full-reload",
+      );
+      hmr.sendCustom(WORKBENCH_EVENT_PATCH_STATE, { mode: "product" });
+      await backToProduct;
 
       // 4. Broken MDX edit -> reports `unknown-tag` diagnostic without crashing HTTP preview, then auto-recovers
       hmr.clearQueue();

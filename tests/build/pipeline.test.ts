@@ -31,7 +31,7 @@ lang: zh
 <details>
 <summary>细节</summary>
 
-成本预算 {n} 个单位,超出需审批。
+成本预算 \\{n\\} 个单位,超出需审批。
 
 </details>
 `;
@@ -61,9 +61,9 @@ let root: string;
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "lr-build-test-"));
-  await writeFile(join(root, "report.md"), REPORT_MD);
-  await writeFile(join(root, "report-alt.md"), REPORT_ALT_MD);
-  await writeFile(join(root, "report-bad.md"), REPORT_BAD_MD);
+  await writeFile(join(root, "report.mdx"), REPORT_MD);
+  await writeFile(join(root, "report-alt.mdx"), REPORT_ALT_MD);
+  await writeFile(join(root, "report-bad.mdx"), REPORT_BAD_MD);
   await writeFile(join(root, "diagram.svg"), SVG_FIXTURE);
   await writeFile(join(root, "dot.png"), Buffer.from(PNG_1PX, "base64"));
 });
@@ -74,7 +74,7 @@ afterEach(async () => {
 
 describe("checkReport", () => {
   it("passes fast preflight with inlined media and builtin theme fallback", async () => {
-    const result = await checkReport({ entryPath: join(root, "report.md"), projectRoot: root });
+    const result = await checkReport({ entryPath: join(root, "report.mdx"), projectRoot: root });
     expect(result.lang).toBe("zh");
     expect(result.template).toBe("brief");
     expect(result.theme).toBe("editorial");
@@ -89,7 +89,7 @@ describe("checkReport", () => {
 
   it("short-circuits gate errors with exitCode 1", async () => {
     await expect(
-      checkReport({ entryPath: join(root, "report-bad.md"), projectRoot: root }),
+      checkReport({ entryPath: join(root, "report-bad.mdx"), projectRoot: root }),
     ).rejects.toMatchObject({ code: "safe-mdx-gate-failed", exitCode: 1 });
   });
 
@@ -102,7 +102,7 @@ describe("checkReport", () => {
 
 describe("buildReport", () => {
   it("produces a single-file html with both media forms inlined and zero residue", async () => {
-    const result = await buildReport({ entryPath: join(root, "report.md"), projectRoot: root });
+    const result = await buildReport({ entryPath: join(root, "report.mdx"), projectRoot: root });
     expect(result.outputPath).toBe(join(root, "report.html"));
     const html = await readFile(result.outputPath, "utf8");
     expect(html).toContain("data:image/svg+xml;base64,");
@@ -113,23 +113,23 @@ describe("buildReport", () => {
     expect(residue.sort()).toEqual([
       "diagram.svg",
       "dot.png",
-      "report-alt.md",
-      "report-bad.md",
+      "report-alt.mdx",
+      "report-bad.mdx",
       "report.html",
-      "report.md",
+      "report.mdx",
     ]);
   }, 180_000);
 
   it("rejects -o - with exitCode 2", async () => {
     await expect(
-      buildReport({ entryPath: join(root, "report.md"), outputPath: "-", projectRoot: root }),
+      buildReport({ entryPath: join(root, "report.mdx"), outputPath: "-", projectRoot: root }),
     ).rejects.toMatchObject({ code: "invalid-output-path", exitCode: 2 });
   });
 
   it("emits bilingual panes, prefixed heading ids, and exactly 2 controlled behavior scripts", async () => {
     const result = await buildReport({
-      entryPath: join(root, "report.md"),
-      altPath: join(root, "report-alt.md"),
+      entryPath: join(root, "report.mdx"),
+      altPath: join(root, "report-alt.mdx"),
       projectRoot: root,
     });
     const html = await readFile(result.outputPath, "utf8");
@@ -142,6 +142,51 @@ describe("buildReport", () => {
     );
     expect(scripts.sort()).toEqual(["lang-toggle", "theme-toggle"]);
   }, 180_000);
+
+  it("compiles pure CommonMark .md with bare <, {}, autolinks, inline-formatted TOC headings, and blocks nested disallowed raw HTML", async () => {
+    const mdPath = join(root, "standard-prose.md");
+    const mdOut = join(root, "standard-prose.html");
+    await writeFile(
+      mdPath,
+      [
+        "---",
+        'title: "Pure CommonMark Report"',
+        "lang: en",
+        "toc: true",
+        "---",
+        "",
+        "## `buildReport()` & **Latency**",
+        "",
+        " Threshold p < 0.05 and budget {n} units; see <https://example.com/spec>.",
+        "",
+        "<details open>",
+        "<summary> Bounds </summary>",
+        "",
+        "a < b and {x: 1} need zero escaping.",
+        "",
+        "</details>",
+        "",
+      ].join("\n"),
+      "utf8",
+    );
+    const built = await buildReport({ entryPath: mdPath, outputPath: mdOut, projectRoot: root });
+    expect(built.guard.ok).toBe(true);
+    const html = await readFile(mdOut, "utf8");
+    expect(html).toContain('href="#buildreport-latency"');
+    expect(html).toContain('id="buildreport-latency"');
+    expect(html).toContain("p &lt; 0.05 and budget {n} units");
+
+    const badHtmlMd = join(root, "bad-raw-html.md");
+    await writeFile(
+      badHtmlMd,
+      "---\ntitle: Bad HTML Block\n---\n\n<details>\n<summary>ok</summary>\n<div>not allowed</div>\n</details>\n",
+      "utf8",
+    );
+    await expect(checkReport({ entryPath: badHtmlMd, projectRoot: root })).rejects.toMatchObject({
+      code: "safe-mdx-gate-failed",
+      exitCode: 1,
+    });
+  });
 
   it("supports custom pure-data 0.1 builtinAssetsDir overrides", async () => {
     const customBuiltin = join(root, "custom-builtin");

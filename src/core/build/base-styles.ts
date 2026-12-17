@@ -123,7 +123,7 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
 }
 
 @media print {
-  html[data-print-force-light="true"] { color-scheme: light; }
+  html[data-print-force-light="true"] { color-scheme: light !important; }
 
   .lr-btn-toggle, .lr-toc-sidebar { display: none !important; }
 

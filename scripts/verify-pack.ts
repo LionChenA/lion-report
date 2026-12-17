@@ -71,9 +71,7 @@ function verifyPack(): void {
     renameSync(join(extractDir, "package"), installedPkgDir);
 
     const shippedFiles = collectFiles(installedPkgDir);
-    const leakedCache = shippedFiles.filter(
-      (file) => file.includes(".astro/") || file.includes(".vite/"),
-    );
+    const leakedCache = shippedFiles.filter((file) => file.includes(".vite/"));
     if (leakedCache.length > 0) {
       throw new Error(`Tarball leaked bundler cache files: ${leakedCache.join(", ")}`);
     }

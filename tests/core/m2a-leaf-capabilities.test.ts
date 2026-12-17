@@ -31,6 +31,7 @@ import {
 } from "../../src/core/plugins/ledger-metadata.ts";
 import {
   CURATED_SHIKI_MODULE_IDS,
+  SHIKI_DUAL_THEME_CSS,
   createShikiCodeBlockRenderer,
 } from "../../src/core/plugins/shiki.ts";
 import {
@@ -382,7 +383,9 @@ describe("M2-A · Built-in Shiki, KaTeX, L1 behaviors, CSP HTML & Plugin Storage
 
   it("inlines all 20 KaTeX .woff2 fonts with zero leftover relative font URLs and supports mathml mode", async () => {
     const syntaxExt = createKatexSyntaxExtension();
-    expect(syntaxExt.protectMathBracesInMd).toBe(true);
+    expect(syntaxExt.id).toBe("lion-report:builtin-katex-syntax");
+    expect(SHIKI_DUAL_THEME_CSS).toContain("@media screen");
+    expect(SHIKI_DUAL_THEME_CSS).toContain("data-print-force-light='false'");
 
     const katexCss = loadInlinedKatexStylesheet();
     expect(() => verifyStylesheetSecurity(katexCss, "katex.min.css")).not.toThrow();
