@@ -1,10 +1,12 @@
 /**
  * Fast offline tarball inventory & Node 24+ `node_modules` Type-Stripping smoke gate.
  *
- * Scope boundary: extracts the packed `.tgz` into `<repo>/.pack-verify-<pid>/consumer/node_modules/lion-report`
- * so Node enforces real `node_modules` ESM execution rules (catching uncompiled `.ts` or missing `dist/` assets)
- * while resolving third-party dependencies offline from ancestor `<repo>/node_modules`.
- * True standalone npm install isolation is verified separately in M3 (`tests/e2e/pack-npx-acceptance.test.ts`).
+ * Verifies:
+ * 1. Root `lion-report` tarball ships compiled `dist/`, `assets/`, `locales/`, and `skills/lion-report/SKILL.md`,
+ *    leaks zero `.vite/`, `docs/assets/`, `examples/`, or uncompiled `.ts` runtime files, and runs cleanly
+ *    inside `node_modules/lion-report`.
+ * 2. Both official workspace plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) pack cleanly
+ *    with compiled `dist/index.js`, `dist/index.d.ts`, `README.md`, `LICENSE`, and zero uncompiled `.ts`.
  */
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
@@ -21,13 +23,13 @@ function collectFiles(rootDir: string): string[] {
     .sort();
 }
 
-function runPnpmPack(destinationDir: string): string {
+function runPnpmPack(packageDir: string, destinationDir: string): string {
   const isWin = process.platform === "win32";
   const result = spawnSync(
     isWin ? "pnpm.cmd" : "pnpm",
     ["pack", "--pack-destination", destinationDir],
     {
-      cwd: REPO_ROOT,
+      cwd: packageDir,
       encoding: "utf8",
       shell: isWin,
       stdio: ["ignore", "pipe", "inherit"],
@@ -38,7 +40,7 @@ function runPnpmPack(destinationDir: string): string {
     },
   );
   if (result.status !== 0) {
-    throw new Error(`pnpm pack failed with exit code ${String(result.status)}`);
+    throw new Error(`pnpm pack failed in ${packageDir} with exit code ${String(result.status)}`);
   }
   const tgz = readdirSync(destinationDir).find((name) => name.endsWith(".tgz"));
   if (tgz === undefined) {
@@ -47,23 +49,46 @@ function runPnpmPack(destinationDir: string): string {
   return join(destinationDir, tgz);
 }
 
+function extractTarball(tarballPath: string, extractDir: string): void {
+  mkdirSync(extractDir, { recursive: true });
+  const relTarball = relative(REPO_ROOT, tarballPath).replaceAll("\\", "/");
+  const relExtract = relative(REPO_ROOT, extractDir).replaceAll("\\", "/");
+  execFileSync("tar", ["-xzf", relTarball, "-C", relExtract], {
+    cwd: REPO_ROOT,
+    stdio: "inherit",
+  });
+}
+
+function verifyWorkspacePluginPack(pluginRelDir: string, scratchRoot: string): number {
+  const pluginDir = join(REPO_ROOT, pluginRelDir);
+  const packOut = join(scratchRoot, pluginRelDir.replaceAll("/", "-"));
+  mkdirSync(packOut, { recursive: true });
+  const tgz = runPnpmPack(pluginDir, packOut);
+  const extractDir = join(packOut, "extracted");
+  extractTarball(tgz, extractDir);
+
+  const shipped = collectFiles(join(extractDir, "package"));
+  const leakedTs = shipped.filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"));
+  if (leakedTs.length > 0) {
+    throw new Error(`${pluginRelDir} tarball leaked uncompiled .ts files: ${leakedTs.join(", ")}`);
+  }
+  for (const required of ["dist/index.js", "dist/index.d.ts", "README.md", "LICENSE"]) {
+    if (!shipped.includes(required)) {
+      throw new Error(`${pluginRelDir} tarball missing required artifact: ${required}`);
+    }
+  }
+  return shipped.length;
+}
+
 function verifyPack(): void {
   const scratchDir = join(REPO_ROOT, `.pack-verify-${String(process.pid)}`);
   rmSync(scratchDir, { recursive: true, force: true });
   mkdirSync(scratchDir, { recursive: true });
 
   try {
-    const tarballPath = runPnpmPack(scratchDir);
+    const tarballPath = runPnpmPack(REPO_ROOT, scratchDir);
     const extractDir = join(scratchDir, "extracted");
-    mkdirSync(extractDir, { recursive: true });
-
-    // Pass repo-relative POSIX paths so Windows Git Bash GNU tar never misinterprets `C:\` as a remote host.
-    const relTarball = relative(REPO_ROOT, tarballPath).replaceAll("\\", "/");
-    const relExtract = relative(REPO_ROOT, extractDir).replaceAll("\\", "/");
-    execFileSync("tar", ["-xzf", relTarball, "-C", relExtract], {
-      cwd: REPO_ROOT,
-      stdio: "inherit",
-    });
+    extractTarball(tarballPath, extractDir);
 
     const nodeModulesParent = join(scratchDir, "consumer", "node_modules");
     mkdirSync(nodeModulesParent, { recursive: true });
@@ -71,9 +96,15 @@ function verifyPack(): void {
     renameSync(join(extractDir, "package"), installedPkgDir);
 
     const shippedFiles = collectFiles(installedPkgDir);
-    const leakedCache = shippedFiles.filter((file) => file.includes(".vite/"));
+    const leakedCache = shippedFiles.filter(
+      (file) =>
+        file.includes(".vite/") ||
+        file.startsWith("docs/assets/") ||
+        file.startsWith("examples/") ||
+        file.startsWith(".scratch/"),
+    );
     if (leakedCache.length > 0) {
-      throw new Error(`Tarball leaked bundler cache files: ${leakedCache.join(", ")}`);
+      throw new Error(`Tarball leaked non-runtime files: ${leakedCache.join(", ")}`);
     }
 
     const leakedRuntimeTs = shippedFiles.filter(
@@ -97,6 +128,7 @@ function verifyPack(): void {
       "dist/vite/workbench-client.js",
       "locales/en.json",
       "locales/zh.json",
+      "skills/lion-report/SKILL.md",
     ]) {
       if (!shippedFiles.includes(requiredFile)) {
         throw new Error(`Tarball missing required shipped artifact: ${requiredFile}`);
@@ -120,8 +152,11 @@ function verifyPack(): void {
       },
     );
 
+    const vegaCount = verifyWorkspacePluginPack("packages/plugin-vega", scratchDir);
+    const dotCount = verifyWorkspacePluginPack("packages/plugin-graphviz", scratchDir);
+
     process.stdout.write(
-      `✓ pack:verify: ${String(shippedFiles.length)} files clean, node_modules CLI smoke check passed\n`,
+      `✓ pack:verify: lion-report (${String(shippedFiles.length)} files), plugin-vega (${String(vegaCount)} files), plugin-graphviz (${String(dotCount)} files) clean\n`,
     );
   } finally {
     rmSync(scratchDir, { recursive: true, force: true });

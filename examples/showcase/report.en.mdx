@@ -1,0 +1,121 @@
+---
+title: "lion-report v0.1 Showcase"
+subtitle: "Deterministic, 100% Offline, CSP-Locked Single-File HTML Reports"
+lang: en
+template: research
+theme: editorial
+date: "2026-12-21"
+author: "lion-report Core"
+tags:
+  - showcase
+  - single-file-html
+  - v0.1
+summary: "Self-hosted bilingual gallery exercising all 7 built-in L4 primitives, Shiki syntax highlighting, KaTeX math, and headless Vega-Lite + Graphviz SVG plugins."
+toc: true
+---
+
+## Architecture & Key Metrics
+
+<KpiGrid
+  columns={3}
+  items={[
+    { label: "Core Kernel Footprint", value: "22.5 MiB", delta: "0 native binaries", tone: "success" },
+    { label: "Vite 8 CSS HMR", value: "< 5 ms", delta: "Zero page reload", tone: "success" },
+    { label: "Runtime Network Calls", value: "0", delta: "CSP connect-src 'none'", tone: "neutral" }
+  ]}
+/>
+
+<Callout tone="info" title="100% Offline Single-File Guarantee">
+Every stylesheet, code block highlight, KaTeX font subset, and SVG visualization in this page is inlined at compile time and verified by the `parse5` + Lightning CSS Single-File Guard.
+</Callout>
+
+## Built-In Primitives & Comparison
+
+<Compare
+  sortable={true}
+  highlight={1}
+  caption="Single-file report delivery approaches"
+>
+| Capability | lion-report `0.1` | Hand-Written HTML | Traditional SSG |
+| --- | --- | --- | --- |
+| Offline `file://` single file | Yes (guaranteed) | Manual | Requires post-bundling |
+| Mandatory `<meta>` CSP | Enforced by Guard | Easy to omit | Rarely configured |
+| Pure-data theme/component reuse | `manifest 0.1` + `lock.json` | Copy-paste drift | Framework lock-in |
+| Bilingual `--alt` merge | Built-in | Manual | Separate routes |
+</Compare>
+
+<Decision
+  status="approved"
+  title="Adopt Two-Species Extension Model (D-05)"
+  owner="Core Maintainers"
+  date="2026-12-16"
+>
+Shareable themes, components, and templates remain 100% pure data (`DESIGN.md` + locked LiquidJS + Lightning CSS), while build-time capabilities mount explicitly through Cordis 4 plugins. Status: <Badge tone="success">v0.1.0 Shipped</Badge>.
+</Decision>
+
+## Data Visualization Plugins
+
+### Vega-Lite Benchmark Chart
+
+```vega-lite
+{
+  "width": 440,
+  "height": 200,
+  "data": {
+    "values": [
+      { "stage": "Plain .md", "ms": 42 },
+      { "stage": "L4 MDX", "ms": 78 },
+      { "stage": "Shiki + KaTeX", "ms": 185 },
+      { "stage": "Vega + Graphviz", "ms": 230 }
+    ]
+  },
+  "mark": { "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4 },
+  "encoding": {
+    "x": { "field": "stage", "type": "nominal", "title": "Compilation Profile" },
+    "y": { "field": "ms", "type": "quantitative", "title": "Cold Build (ms)" }
+  }
+}
+```
+
+### Graphviz Compiler Pipeline
+
+```dot
+digraph Compiler {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled"];
+  A [label="Markdown / MDX"];
+  B [label="Safe MDX Gate"];
+  C [label="LiquidJS + Lightning CSS"];
+  D [label="Guard + CSP HTML"];
+  A -> B -> C -> D;
+}
+```
+
+## Syntax Highlighting & Math
+
+```ts
+import { buildReport } from "lion-report";
+
+const result = await buildReport({
+  entryPath: "report.en.mdx",
+  altPath: "report.zh.mdx",
+  outputPath: "showcase.html",
+});
+```
+
+Determinism invariant over two independent builds $B_1, B_2$:
+
+$$
+\text{SHA-256}(B_1) = \text{SHA-256}(B_2) \quad \forall\, \text{TZ}, \text{LC\_ALL}
+$$
+
+## Release Timeline
+
+<Timeline
+  items={[
+    { date: "M0", title: "R-02 Empirical Probe & D-05 Stone Contract", status: "done" },
+    { date: "M1", title: "Clean Workspace & Cross-Platform CI", status: "done" },
+    { date: "M2", title: "Vanilla Compiler, Vite 8 HMR & Lightning CSS", status: "done" },
+    { date: "M3", title: "Asset Distribution, Vega/Graphviz Plugins & v0.1.0", status: "active" }
+  ]}
+/>
