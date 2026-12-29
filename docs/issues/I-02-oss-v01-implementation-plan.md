@@ -12,7 +12,7 @@ state: open
 
 ## Scope & Sequencing Rules
 
-- `M0`–`M2` are complete and `S-01`, `S-02`, and `S-03` are re-anchored at `lattice` over the landed Vanilla + Cordis 4 + Vite 8 + Lightning CSS codebase (`M3` active next).
+- `M0`–`M3` are complete for `v0.1.0` and `S-01`, `S-02`, and `S-03` are anchored at `lattice` over the landed Vanilla + Cordis 4 + Vite 8 + Lightning CSS + asset distribution + dual visualization plugin codebase.
 - Report ships first as the sole published Demo `0.1` core npm package alongside optional workspace plugins (`packages/plugin-vega`, `packages/plugin-graphviz`); `lion-slide` (`D-04`) stays preserved on `feat/slides` with zero heavy Slides deps in `v0.1` lockfiles/CI and migrates into `packages/slides` (`@lion-report/plugin-slides`) in `v0.2`.
 - Every milestone below is verified end-to-end before advancing, gated by `REACTOR_AGENT=1 reactor check --close` and Paired Anchor Diff audit + `reactor sync` whenever governed specs or anchored slices change.
 
@@ -35,8 +35,8 @@ state: open
 
 ### M3 · Distribution, Dual Visualization Plugins & Demo `0.1` Release
 
-- [ ] Implement `registry.json` (`0.1`, atomic `items[]`) + staged atomic `add` (4 address forms, transitive `requires.components` & `defaultTheme`, full static review gate, atomic rejection), `update` (`customized` protection), `remove`, `assets eject`, timestamp-free `lock.json`, and zero-server `registries` seam.
-- [ ] Ship `@lion-report/plugin-vega` and `@lion-report/plugin-graphviz`, static in-repo `skills/lion-report/` (referencing `GoogleChrome/modern-web-guidance-src`), self-hosted Showcase HTML gallery, and clean `npx` release acceptance (`v0.1.0`).
+- [x] Implement `registry.json` (`0.1`, atomic `items[]`) + staged atomic `add` (4 address forms, transitive `requires.components` & `defaultTheme`, full static review gate, atomic rejection), `update` (`customized` protection), `remove`, `assets eject`, timestamp-free `lock.json`, and zero-server `registries` seam.
+- [x] Ship `@lion-report/plugin-vega` and `@lion-report/plugin-graphviz`, static in-repo `skills/lion-report/` (referencing `GoogleChrome/modern-web-guidance-src`), self-hosted Showcase HTML gallery, and clean `npx` release acceptance (`v0.1.0`).
 
 ### Post-Demo (`v0.2+`, Tracked for Follow-Up Specs)
 

@@ -1,6 +1,6 @@
 # `lion-report` 开源 Demo `0.1` 及后续演进路线图
 
-> **当前状态（2026-12-16）**：M0（`R-02` 实测与 `D-05` 升格）、M1（Workspace 与三平台 CI）、M2/M2.5（纯 Vanilla 编译器、同构 `manifest 0.1` 资产、Vite 8 + Lightning CSS 工具链收敛、`.md`/`.mdx` 解析归位与 `S-01..S-03` 重锚定）已完成；下一阶段进入 **M3**。
+> **当前状态（2026-12-21）**：`v0.1.0` 全部四个里程碑（M0、M1、M2/M2.5、M3）已开发并验收完成，包括 `registry.json` (`0.1`) 资产分发与生命周期 CLI、`@lion-report/plugin-{vega,graphviz}` 官方图表插件、随包 `skills/lion-report/` 与双语自证 Showcase，已具备 `v0.1.0` 发版条件。
 > 本文档为导览型路线图（未标注 `reactor: true`）。规范级架构契约以受控图谱为准：前提 [`P-01`](premises/P-01-context-and-boundaries.md)，决策 [`D-01`](decisions/D-01-primitives-and-safe-mdx.md)–[`D-05`](decisions/D-05-oss-asset-model-trust-and-hermetic-project.md)，规格 [`S-01`](specs/S-01-l4-catalog-and-safe-mdx-gate.md)–[`S-03`](specs/S-03-core-shell-cli-pipeline-playground.md)，执行跟踪单 [`I-02`](issues/I-02-oss-v01-implementation-plan.md)。
 
 ## 1. 定位与双轨发布边界
@@ -18,10 +18,10 @@
 - **M2 & M2.5 · 纯 Vanilla 内核、Vite 8 工具链与基线收敛（已完成）**：
   - 淘汰 Astro 7 与 PostCSS；落地直接 MDAST 编译（`.md` 纯 CommonMark/GFM 零转义 + `.mdx` 受控组件门禁）、4 点锁死 `liquidjs`、`Ajv2020` Draft 2020-12 校验、`lightningcss` 作用域与压缩、懒加载 25 语言 Shiki 与按需 20-`woff2` KaTeX、5 个预打包 L1 行为与 `<meta>` CSP Guard。
   - 11 项内置资产（2 主题、2 模板、7 组件）100% 同构纯数据化；落地隐式 `root: true` 封闭配置、4 层 `AssetResolver`（`Tier 1..4`）、BCP-47 `locales/{en,zh}.json`、`lion-report/vite`（`< 5 ms` `lr:css-update` HMR、按需临时态 Master Guide、Shadow DOM `<lr-dev-workbench>`）及 5 单元 `USS/PSS` 物理存储账本（`kernel` `22.41 MiB PSS`、`0` `.node`）。
-- **M3 · 资产分发、双官方图表插件与 `v0.1.0` 发布（下一阶段）**：
-  - 实现 `registry.json`（`0.1` 原子 `items[]`）与 `os.tmpdir()` 暂存原子 `add`（4 类寻址、传递 `requires.components`、全量静态安全门禁）、`update`（保护 `customized`）、`remove`、`assets eject`、无时间戳 `lock.json` 与 `registries` 命名空间映射。
-  - 发布 `@lion-report/plugin-vega` 与 `@lion-report/plugin-graphviz`（`codeBlock` 插槽 + CJK 安全留白 + Guard/CSP 校验）。
-  - 随包提供静态 `skills/lion-report/`（配合 `lion-report catalog --prompt` 动态导出原语卡），构建自证 Showcase 单文件 HTML 并完成 `npx` 验收发版。
+- **M3 · 资产分发、双官方图表插件与 `v0.1.0` 发布（已完成）**：
+  - 已落地 `registry.json`（`0.1` 原子 `items[]`）与 `os.tmpdir()` 暂存原子 `add`（4 类寻址、传递 `requires.components` 与 `defaultTheme`、全量静态安全门禁）、`update`（保护 `customized`）、`remove`、`assets eject`、无时间戳 `lock.json` 与 `registries` 命名空间映射。
+  - 已落地 `@lion-report/plugin-vega` 与 `@lion-report/plugin-graphviz`（`codeBlock` 插槽 + `validate?()` 预检对齐 + CJK 安全留白 + Guard/CSP 校验，0 `.node` 二进制）。
+  - 已随包内置静态 `skills/lion-report/SKILL.md`，建成自证双语 Showcase（`examples/showcase/`）并完成三包 `pack:verify` 与 E2E `npx` 验收。
 
 ## 3. 关键弃用与否决记录摘要
 

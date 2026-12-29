@@ -1,18 +1,59 @@
+<div align="center">
+
 # lion-report
 
-Compile plain Markdown and controlled MDX into deterministic, 100% self-contained, offline-openable single-file HTML reports.
+**Compile plain Markdown and controlled MDX into deterministic, 100% self-contained, offline-openable single-file HTML reports.**
+
+`Node >= 24` · `v0.1.0` · `MIT License` · `Pure Vanilla Core` · `Mandatory <meta> CSP`
+
+[Quick Start](#5-minute-quick-start-npx) · [Preview](#what-it-produces) · [Asset Model](#three-kind-pure-data-asset-model) · [Plugins](#official-visualization-plugins) · [Agent Skill](#agent-skill-bundled) · [Docs](docs/README.md)
+
+</div>
 
 > 中文路线图与开源架构规划见 [docs/ROADMAP.md](docs/ROADMAP.md)，决策与规格图谱见 [docs/README.md](docs/README.md)。
+
+## What It Produces
+
+One `.html` file with zero external network calls, automatic light/dark mode, bilingual EN/ZH toggle, syntax highlighting, KaTeX math, static Vega-Lite / Graphviz SVGs, and print-ready CSS—locked down by a mandatory `<meta http-equiv="Content-Security-Policy">`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-preview-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-preview-light.svg">
+  <img alt="lion-report single-file HTML report preview" src="docs/assets/readme-preview-light.svg" width="100%">
+</picture>
+
+**Before (MDX)** → **After (Deterministic Single-File HTML)**:
+
+````mdx
+---
+title: "Q4 Architecture Review"
+template: "research"
+theme: "editorial"
+---
+
+<KpiGrid
+  columns={3}
+  items={[
+    { label: "Kernel PSS", value: "22.5 MiB", delta: "<= 25 MiB budget", tone: "success" },
+    { label: "Native Binaries", value: "0", delta: "pure JS kernel", tone: "success" },
+    { label: "Network Requests", value: "0", delta: "100% file:// offline", tone: "neutral" }
+  ]}
+/>
+
+<Callout tone="info" title="Deterministic Output">
+  Identical input produces byte-identical SHA-256 HTML across runs.
+</Callout>
+````
 
 ## 5-Minute Quick Start (`npx`)
 
 Requirements: **Node.js >= 24.0.0**.
 
 ```bash
-# 1. Scaffold a sample report and project config
+# 1. Scaffold a sample report and .lion-report/config.json
 npx lion-report init
 
-# 2. Validate frontmatter, Safe MDX AST, and local media before building
+# 2. Validate frontmatter, Safe MDX AST, plugins, and local media
 npx lion-report check report.mdx
 
 # 3. Compile a self-contained single-file HTML report
@@ -32,9 +73,20 @@ Dual-file bilingual builds merge two language entries with `--alt`:
 npx lion-report build report.en.mdx --alt report.zh.mdx --template research --theme editorial -o report.html
 ```
 
+## Key Capabilities
+
+| Capability | Design & Guarantee |
+| :--- | :--- |
+| **Pure Vanilla Compiler** | Zero framework runtime, zero `node_modules` needed to open output; byte-identical SHA-256 builds |
+| **Safe MDX + 4-Point LiquidJS** | Rejects arbitrary JSX/JS (`import`/`export`/expressions); enforces Draft 2020-12 `schema.json` props |
+| **Mandatory `<meta>` CSP** | `default-src 'none'; connect-src 'none'; img-src data:; font-src data:;` + SHA-256 hashed L1 behaviors |
+| **3-Kind Pure-Data Assets** | Declarative `Theme`, `Component`, and `Template` assets with `registry.json` (`0.1`) & `lock.json` |
+| **Cordis 4 Plugin Host** | Explicit `config.plugins[]` on 5 standard slots; official `@lion-report/plugin-{vega,graphviz}` |
+| **Vite 8 + Lightning CSS** | `< 5 ms` zero-reload CSS HMR (`lr:css-update`), Shadow DOM `<lr-dev-workbench>`, AST CSS scoping |
+
 Programmatic & toolchain subpath exports:
 - `lion-report`: pure Vanilla TypeScript compiler, `checkReport`, `buildReport`, `guardSingleFile`, L4 catalog, and 4-tier `AssetResolver`
-- `lion-report/vite`: Vite 8 plugin (`lionReport`, `createLionReportVitePlugin`, `startDevServer`) with `< 5 ms` zero-reload `lr:css-update` HMR
+- `lion-report/vite`: Vite 8 plugin (`lionReport`, `createLionReportVitePlugin`, `startDevServer`)
 - `lion-report/cordis`: Cordis 4 `ReportService`, `CordisPluginHost`, and built-in compiler/CLI plugins
 
 ## Three-Kind Pure-Data Asset Model
@@ -47,26 +99,53 @@ All built-in and shareable assets follow a strict declarative composition model 
 
 Built-in L4 primitives: `Callout`, `KpiGrid`, `Compare`, `Timeline`, `Decision`, `Figure`, `Badge`.
 
-## Mandatory Offline `<meta>` CSP Guarantee
+### Installing & Managing Shareable Assets (`registry.json` `0.1`)
 
-Every generated HTML report is designed to open safely over `file://` with zero network access:
+Install pure-data themes, components, or templates from a local path, GitHub shorthand, HTTPS URL, or named registry in `.lion-report/config.json#registries`. Every download is staged in `os.tmpdir()`, verified against the static security review gate, and recorded in `.lion-report/lock.json` (`synced` / `customized` / `local`):
 
-- All CSS, local images (`data:image/*` base64), and on-demand fonts are inlined into a single `.html` file.
-- A mandatory `<meta http-equiv="Content-Security-Policy">` locks down runtime execution:
-  - `default-src 'none'; connect-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src <'none' | 'sha256-...'>; base-uri 'none'; form-action 'none'; object-src 'none';`
-- Only pre-bundled, SHA-256-hashed L1 behaviors (`theme-toggle`, `lang-toggle`, `copy-code`, `tabs`, `sort-table`) run on page; inline event handlers (`on*`), arbitrary MDX JavaScript (`import`/`export`/expressions), CSS `@import`, and external asset URLs are rejected at build time.
-- Safe navigation links (`https:`, `http:`, `mailto:`, `file:`, relative paths, `#anchors`, and desktop protocols such as `vscode:` and `obsidian:`) remain clickable, while `javascript:`, `vbscript:`, and `data:` links are blocked.
+```bash
+# Add a theme, component, or template (auto-resolves requires.components & defaultTheme)
+npx lion-report add github:owner/repo#@scope/my-template
+npx lion-report add ./local-registry#@demo/NoteBadge
 
-## Two-Species Extension Architecture
+# Update synced assets (skips locally customized assets unless --force)
+npx lion-report update
 
-`lion-report` separates styling/layout customization from build-time capabilities:
+# Eject a built-in asset for local editing (or detach a locked asset)
+npx lion-report assets eject theme:editorial
 
-1. **Shareable Pure-Data Assets**: versioned themes, components, and templates distributed via `registry.json` (`0.1`) and installed/updated/ejected into `.lion-report/` with `lock.json` integrity tracking (`synced` / `customized` / `local`).
-2. **Cordis Capability Plugins**: explicit project-configured plugins (`config.plugins[]`) pinned in `package.json` attaching only to 5 standard-format slots (`codeBlock`, static `math`/syntax, `assetPack`/`staticComponent`, `styleOptimizer`/`mediaOptimizer`, CLI `command`). All plugin output passes the Single-File Guard and CSP unconditionally. First-party Demo `0.1` visualization plugins (`@lion-report/plugin-vega`, `@lion-report/plugin-graphviz`) live under `packages/*`.
+# Remove an installed asset (blocks if referenced by another local template)
+npx lion-report remove component:NoteBadge
+```
+
+## Official Visualization Plugins
+
+`lion-report` separates pure-data styling/layout assets from build-time **Cordis Capability Plugins** pinned in `package.json` and enabled in `.lion-report/config.json#plugins`. All plugin output passes `guardSingleFile()` and `<meta>` CSP unconditionally.
+
+- **`@lion-report/plugin-vega`** (`packages/plugin-vega`): compiles ```` ```vega ```` and ```` ```vega-lite ```` (JSON/YAML) fences into build-time static inline SVGs with CJK font defaults, deterministic ID scoping, and light/dark theme variables.
+- **`@lion-report/plugin-graphviz`** (`packages/plugin-graphviz`): compiles ```` ```dot ```` and ```` ```graphviz ```` fences via `@viz-js/viz` (pure WebAssembly, zero native `.node` binaries) into CJK-safe static inline SVGs.
+
+```json
+{
+  "plugins": ["@lion-report/plugin-vega", "@lion-report/plugin-graphviz"]
+}
+```
+
+## Agent Skill (Bundled)
+
+This package ships a static in-repo Agent Skill at `skills/lion-report/SKILL.md` so AI coding agents can run `lion-report catalog --prompt`, author Safe MDX reports, validate with `lion-report check`, and compile deterministic single-file HTML without guessing component props.
+
+## Showcase Example
+
+Build the self-hosted bilingual showcase (combining built-in L4 components, Shiki, KaTeX, Vega-Lite, and Graphviz):
+
+```bash
+pnpm build:showcase
+```
 
 ## Development Status
 
-Milestones `M0`–`M2` (pure Vanilla single-file compiler, isomorphic `manifest 0.1` assets, `<meta>` CSP Single-File Guard, Cordis 4 `CordisPluginHost`, Vite 8 + Lightning CSS toolchain, and `S-01..S-03` re-anchoring) are complete; `M3` (`registry.json` distribution, `@lion-report/plugin-{vega,graphviz}`, and in-repo skill packaging) is active next. Track progress in [docs/issues/I-02-oss-v01-implementation-plan.md](docs/issues/I-02-oss-v01-implementation-plan.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+Milestones `M0`–`M3` for `v0.1.0` are complete: pure Vanilla single-file compiler, isomorphic `manifest 0.1` assets, `<meta>` CSP Single-File Guard, Cordis 4 `CordisPluginHost`, Vite 8 + Lightning CSS toolchain, `registry.json` (`0.1`) asset distribution & lifecycle CLI, official `@lion-report/plugin-{vega,graphviz}` workspace plugins, bundled Agent Skill, and self-hosted bilingual Showcase. Track architecture & milestones in [docs/issues/I-02-oss-v01-implementation-plan.md](docs/issues/I-02-oss-v01-implementation-plan.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## License
 
