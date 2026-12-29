@@ -48,8 +48,8 @@ jobs:
       - name: Format check
         run: pnpm fmt:check
 
-      - name: Test suite
-        run: pnpm test
+      - name: Test suite (core + workspace plugins)
+        run: pnpm test && pnpm -r --filter "./packages/*" --if-present test
 
       - name: Double-build byte-determinism SHA-256 check
         run: pnpm verify:determinism
