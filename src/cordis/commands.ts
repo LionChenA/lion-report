@@ -6,10 +6,14 @@ import { runBuildCommand, runCheckCommand, runDevCommand } from "./report-handle
 import type { CliIo } from "./report-handlers.ts";
 import type { ReportService } from "./service.ts";
 import {
+  runAddCommand,
   runAssetsCommand,
+  runAssetsEjectCommand,
   runCatalogCommand,
   runCleanCommand,
   runInitCommand,
+  runRemoveCommand,
+  runUpdateCommand,
 } from "./workspace-handlers.ts";
 
 export type { CliIo };
@@ -113,24 +117,107 @@ export function registerReportCommands(
     );
 
   cli
-    .command("assets [kind]", "List resolved assets across 4 tiers")
+    .command(
+      "add <...refs>",
+      "Install pure-data themes, components, or templates into .lion-report/",
+    )
+    .option("--config [path]", "Explicit config.json path", { type: nonEmpty("--config") })
+    .option("--ui-lang [lang]", "CLI diagnostic UI language (BCP-47 tag)", {
+      type: nonEmpty("--ui-lang"),
+    })
+    .option("--ignore-engines", "Downgrade SemVer engine mismatches to warnings")
+    .option("--force", "Overwrite locally customized assets")
+    .option("--json", "Emit JSON envelope")
+    .action(({ options }, ...refs) =>
+      runAddCommand({
+        refs: refs.filter((r): r is string => typeof r === "string" && r.length > 0),
+        config: options.config,
+        ignoreEngines: options.ignoreEngines,
+        force: options.force,
+        json: options.json,
+        cwd,
+        report,
+        host,
+      }),
+    );
+
+  cli
+    .command("update [...assetIds]", "Update locked assets from .lion-report/lock.json")
+    .option("--all", "Update all locked assets")
+    .option("--config [path]", "Explicit config.json path", { type: nonEmpty("--config") })
+    .option("--ui-lang [lang]", "CLI diagnostic UI language (BCP-47 tag)", {
+      type: nonEmpty("--ui-lang"),
+    })
+    .option("--ignore-engines", "Downgrade SemVer engine mismatches to warnings")
+    .option("--force", "Overwrite locally customized assets")
+    .option("--json", "Emit JSON envelope")
+    .action(({ options }, ...assetIds) =>
+      runUpdateCommand({
+        assetIds: assetIds.filter((id): id is string => typeof id === "string" && id.length > 0),
+        all: options.all,
+        config: options.config,
+        ignoreEngines: options.ignoreEngines,
+        force: options.force,
+        json: options.json,
+        cwd,
+        report,
+        host,
+      }),
+    );
+
+  cli
+    .command("remove <assetId>", "Remove an installed project asset from .lion-report/")
+    .option("--config [path]", "Explicit config.json path", { type: nonEmpty("--config") })
+    .option("--ui-lang [lang]", "CLI diagnostic UI language (BCP-47 tag)", {
+      type: nonEmpty("--ui-lang"),
+    })
+    .option("--force", "Remove even if installed templates depend on this component")
+    .option("--json", "Emit JSON envelope")
+    .action(({ options }, assetId) =>
+      runRemoveCommand({
+        assetId,
+        config: options.config,
+        force: options.force,
+        json: options.json,
+        cwd,
+        report,
+        host,
+      }),
+    );
+
+  cli
+    .command(
+      "assets [kindOrAction] [target]",
+      "List resolved assets across 4 tiers or eject an asset",
+    )
     .option("--config [path]", "Explicit config.json path", { type: nonEmpty("--config") })
     .option("--ui-lang [lang]", "CLI diagnostic UI language (BCP-47 tag)", {
       type: nonEmpty("--ui-lang"),
     })
     .option("--ignore-engines", "Downgrade SemVer engine mismatches to warnings")
     .option("--json", "Emit JSON envelope")
-    .action(({ options }, kind) =>
-      runAssetsCommand({
-        kind,
+    .action(({ options }, kindOrAction, target) => {
+      if (kindOrAction === "eject") {
+        return runAssetsEjectCommand({
+          assetId: target,
+          config: options.config,
+          ignoreEngines: options.ignoreEngines,
+          json: options.json,
+          cwd,
+          report,
+          host,
+        });
+      }
+      return runAssetsCommand({
+        kind: kindOrAction,
         json: options.json,
         config: options.config,
         ignoreEngines: options.ignoreEngines,
         cwd,
         report,
         host,
-      }),
-    );
+      });
+    });
 
   cli
     .command("themes", "Alias for `assets themes`")

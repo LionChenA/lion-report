@@ -2,11 +2,15 @@ import { resolve } from "node:path";
 import { assembleResolvedPrimitiveCatalog } from "../core/catalog/index.ts";
 import {
   LionReportError,
+  addProjectAssets,
   cleanTempWorkspaces,
+  ejectProjectAsset,
   exportCatalogJsonSchema,
   formatCatalogPrompt,
   initReportWorkspace,
+  removeProjectAsset,
   resolveAssetCatalog,
+  updateProjectAssets,
 } from "../core/index.ts";
 import type { ResolvedAsset } from "../core/index.ts";
 import { formatCliJsonEnvelope, formatCliSuccessText } from "./cli-format.ts";
@@ -189,4 +193,199 @@ export async function runCleanCommand(input: {
     });
   }
   return formatCliSuccessText("clean", summary);
+}
+
+export async function runAddCommand(input: {
+  readonly refs: readonly string[];
+  readonly config?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly force?: boolean | undefined;
+  readonly json?: boolean | undefined;
+  readonly cwd: string;
+  readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const configPath = input.config === undefined ? undefined : resolve(input.cwd, input.config);
+  const ignoreEngines = input.ignoreEngines === true;
+  const reportConfig = await syncHostForProject({
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    host: input.host,
+  });
+  const hooks = resolveEffectiveHooks(reportConfig, input.report, input.host);
+
+  const result = await addProjectAssets({
+    refs: input.refs,
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    force: input.force === true,
+    pluginAssetPacks: hooks.assetPacks,
+  });
+
+  const summary = `installed ${String(result.installed.length)} asset(s) -> ${result.lockPath}`;
+  if (input.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "add",
+      exitCode: 0,
+      summary,
+      output: { path: result.lockPath, data: result },
+      diagnostics: result.warnings,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return [
+    formatCliSuccessText("add", summary),
+    ...result.installed.map(
+      (item) =>
+        `  ${item.kind}\t${item.id}@${item.version}${item.transitive ? " (dep)" : ""}\t${item.targetDir}`,
+    ),
+  ].join("\n");
+}
+
+export async function runUpdateCommand(input: {
+  readonly assetIds: readonly string[];
+  readonly all?: boolean | undefined;
+  readonly config?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly force?: boolean | undefined;
+  readonly json?: boolean | undefined;
+  readonly cwd: string;
+  readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const configPath = input.config === undefined ? undefined : resolve(input.cwd, input.config);
+  const ignoreEngines = input.ignoreEngines === true;
+  const reportConfig = await syncHostForProject({
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    host: input.host,
+  });
+  const hooks = resolveEffectiveHooks(reportConfig, input.report, input.host);
+
+  const result = await updateProjectAssets({
+    assetIds: input.assetIds,
+    all: input.all === true,
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    force: input.force === true,
+    pluginAssetPacks: hooks.assetPacks,
+  });
+
+  const summary = `updated ${String(result.updated.length)} asset(s) -> ${result.lockPath}`;
+  if (input.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "update",
+      exitCode: 0,
+      summary,
+      output: { path: result.lockPath, data: result },
+      diagnostics: result.warnings,
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return [
+    formatCliSuccessText("update", summary),
+    ...result.updated.map(
+      (item) => `  ${item.kind}\t${item.id}@${item.version}\t${item.targetDir}`,
+    ),
+  ].join("\n");
+}
+
+export async function runRemoveCommand(input: {
+  readonly assetId: string;
+  readonly config?: string | undefined;
+  readonly force?: boolean | undefined;
+  readonly json?: boolean | undefined;
+  readonly cwd: string;
+  readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
+}): Promise<string> {
+  const startedAt = Date.now();
+  const configPath = input.config === undefined ? undefined : resolve(input.cwd, input.config);
+  const reportConfig = await syncHostForProject({
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines: false,
+    host: input.host,
+  });
+  const hooks = resolveEffectiveHooks(reportConfig, input.report, input.host);
+
+  const result = await removeProjectAsset({
+    assetId: input.assetId,
+    projectRoot: input.cwd,
+    configPath,
+    force: input.force === true,
+    pluginAssetPacks: hooks.assetPacks,
+  });
+
+  const summary = `removed ${result.kind} ${result.id} (${result.removedDir})`;
+  if (input.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "remove",
+      exitCode: 0,
+      summary,
+      output: { path: result.removedDir, data: result },
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return formatCliSuccessText("remove", summary);
+}
+
+export async function runAssetsEjectCommand(input: {
+  readonly assetId: string | undefined;
+  readonly config?: string | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly json?: boolean | undefined;
+  readonly cwd: string;
+  readonly report: ReportService;
+  readonly host?: CordisPluginHost | undefined;
+}): Promise<string> {
+  if (input.assetId === undefined || input.assetId.trim().length === 0) {
+    throw new LionReportError({
+      code: "invalid-option",
+      exitCode: 2,
+      message: "Missing <assetId> argument for `lion-report assets eject <assetId>`.",
+      hint: "Example: `lion-report assets eject @lion-report/editorial`.",
+    });
+  }
+
+  const startedAt = Date.now();
+  const configPath = input.config === undefined ? undefined : resolve(input.cwd, input.config);
+  const ignoreEngines = input.ignoreEngines === true;
+  const reportConfig = await syncHostForProject({
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    host: input.host,
+  });
+  const hooks = resolveEffectiveHooks(reportConfig, input.report, input.host);
+
+  const result = await ejectProjectAsset({
+    assetId: input.assetId,
+    projectRoot: input.cwd,
+    configPath,
+    ignoreEngines,
+    pluginAssetPacks: hooks.assetPacks,
+  });
+
+  const summary = `ejected ${result.kind} ${result.id} (${result.previousState} -> local) at ${result.targetDir}`;
+  if (input.json === true) {
+    return formatCliJsonEnvelope({
+      ok: true,
+      command: "assets",
+      exitCode: 0,
+      summary,
+      output: { path: result.targetDir, data: result },
+      durationMs: Date.now() - startedAt,
+    });
+  }
+  return formatCliSuccessText("assets eject", summary);
 }
