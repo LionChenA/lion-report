@@ -87,38 +87,19 @@ export function createDefaultPipelineHooksForConfig(config: ReportConfig): Pipel
   };
 }
 
-function collectFastUnlistedCodeLangWarnings(
+async function collectCodeBlockPreflightDiagnostics(
   root: MdNode | undefined,
   filePath: string,
   renderers: readonly CodeBlockRenderer[],
-): Diagnostic[] {
+): Promise<Diagnostic[]> {
   if (root === undefined || renderers.length === 0) return [];
   const sorted = [...renderers].sort((a, b) => b.priority - a.priority);
-  const warnings: Diagnostic[] = [];
+  const diagnostics: Diagnostic[] = [];
+  const codeNodes: MdNode[] = [];
 
   function visit(node: MdNode): void {
     if (node.type === "code") {
-      const rawLang = (node.lang ?? "").trim();
-      if (!isPlainTextCodeFence(rawLang)) {
-        const lower = rawLang.toLowerCase();
-        const claimed = sorted.some((r) => {
-          if (Array.isArray(r.languages)) {
-            return r.languages.some((item) => item.toLowerCase() === lower);
-          }
-          return r.supportsLanguage !== undefined ? r.supportsLanguage(rawLang) : true;
-        });
-        if (!claimed) {
-          warnings.push({
-            severity: "warning",
-            code: "shiki-lang-unlisted",
-            message: `Code fence language "${rawLang}" is not in the 25 built-in Shiki languages; rendered as plain text.`,
-            file: filePath,
-            line: node.position?.start?.line,
-            column: node.position?.start?.column,
-            hint: "Install and enable @lion-report/plugin-shiki-full in .lion-report/config.json if highlighting for this language is needed.",
-          });
-        }
-      }
+      codeNodes.push(node);
       return;
     }
     for (const child of node.children ?? []) {
@@ -127,7 +108,48 @@ function collectFastUnlistedCodeLangWarnings(
   }
 
   visit(root);
-  return warnings;
+
+  for (const node of codeNodes) {
+    const rawLang = (node.lang ?? "").trim();
+    if (isPlainTextCodeFence(rawLang)) {
+      continue;
+    }
+    const lower = rawLang.toLowerCase();
+    const matchingRenderer = sorted.find((r) => {
+      if (Array.isArray(r.languages)) {
+        return r.languages.some((item) => item.toLowerCase() === lower);
+      }
+      return r.supportsLanguage !== undefined ? r.supportsLanguage(rawLang) : true;
+    });
+
+    if (matchingRenderer === undefined) {
+      diagnostics.push({
+        severity: "warning",
+        code: "shiki-lang-unlisted",
+        message: `Code fence language "${rawLang}" is not in the 25 built-in Shiki languages; rendered as plain text.`,
+        file: filePath,
+        line: node.position?.start?.line,
+        column: node.position?.start?.column,
+        hint: "Install and enable @lion-report/plugin-shiki-full in .lion-report/config.json if highlighting for this language is needed.",
+      });
+      continue;
+    }
+
+    if (matchingRenderer.validate !== undefined) {
+      const validated = await matchingRenderer.validate({
+        code: node.value ?? "",
+        lang: rawLang,
+        meta: node.meta ?? undefined,
+        file: filePath,
+        line: node.position?.start?.line,
+      });
+      if (validated !== undefined) {
+        diagnostics.push(...validated);
+      }
+    }
+  }
+
+  return diagnostics;
 }
 
 async function readInput(path: string): Promise<string> {
@@ -304,20 +326,31 @@ export async function checkReport(options: CheckReportOptions): Promise<CheckRep
     inlineCss: resolvedAssets.inlineCss,
   });
 
-  const codeLangWarnings = [
-    ...collectFastUnlistedCodeLangWarnings(
+  const codeBlockDiagnostics = [
+    ...(await collectCodeBlockPreflightDiagnostics(
       primaryGate.ast,
       options.entryPath,
       hooks.codeBlockRenderers ?? [],
-    ),
+    )),
     ...(altGate !== undefined && options.altPath !== undefined
-      ? collectFastUnlistedCodeLangWarnings(
+      ? await collectCodeBlockPreflightDiagnostics(
           altGate.ast,
           options.altPath,
           hooks.codeBlockRenderers ?? [],
         )
       : []),
   ];
+  if (codeBlockDiagnostics.some((d) => d.severity === "error")) {
+    const firstErr = codeBlockDiagnostics.find((d) => d.severity === "error");
+    throw new LionReportError({
+      code: firstErr?.code ?? "plugin-render-failed",
+      exitCode: 1,
+      message: firstErr?.message ?? "Code block plugin preflight validation failed.",
+      diagnostics: codeBlockDiagnostics,
+      hint: firstErr?.hint,
+    });
+  }
+  const codeLangWarnings = codeBlockDiagnostics.filter((d) => d.severity === "warning");
 
   const primary: DocParse = {
     frontmatter: parsed.frontmatter,

@@ -118,11 +118,12 @@ export const CORE_STORAGE_LEDGER_DESCRIPTORS: readonly PluginStorageDescriptor[]
     id: "lion-report:builtin-assets",
     kind: "builtin-plugin",
     description:
-      "Isomorphic pure-data built-in themes (2), templates (2), components (7) and BCP-47 locale dictionaries",
+      "Isomorphic pure-data built-in themes (2), templates (2), components (7), BCP-47 locale dictionaries and in-repo Agent skill",
     ownedPackages: [],
     ownedPaths: [
       "assets",
       "locales",
+      "skills",
       "dist/core/plugins/builtin-assets.js",
       "dist/core/plugins/builtin-assets.d.ts",
       "dist/cordis/plugins/builtin-assets.js",

@@ -10,4 +10,5 @@ export * from "./assets/index.ts";
 export * from "./guard/index.ts";
 export * from "./showcase/index.ts";
 export * from "./build/index.ts";
+export * from "./plugins/types.ts";
 export * from "./workspace/index.ts";

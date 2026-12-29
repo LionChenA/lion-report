@@ -41,6 +41,17 @@ export interface CodeBlockRenderer {
    * without dynamically loading heavy highlighters.
    */
   supportsLanguage?(lang: string): boolean;
+  /**
+   * Optional preflight validator invoked during `lion-report check` so syntax/spec errors in
+   * plugin-handled code fences (e.g. `vega-lite`, `dot`) fail before HTML rendering.
+   */
+  validate?(input: {
+    readonly code: string;
+    readonly lang: string;
+    readonly meta?: string | undefined;
+    readonly file?: string | undefined;
+    readonly line?: number | undefined;
+  }): Promise<readonly Diagnostic[] | undefined> | readonly Diagnostic[] | undefined;
   render(
     input: CodeBlockRenderInput,
   ): Promise<CodeBlockRenderOutput | undefined> | CodeBlockRenderOutput | undefined;

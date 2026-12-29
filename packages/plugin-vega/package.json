@@ -1,0 +1,46 @@
+{
+  "name": "@lion-report/plugin-vega",
+  "version": "0.1.0",
+  "description": "Headless Vega-Lite and Vega SVG visualization plugin for lion-report with CJK safe-margin defaults and CSP compliance.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LionChenA/lion-report.git",
+    "directory": "packages/plugin-vega"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "cordis": "4.0.0-rc.14",
+    "lion-report": "workspace:^"
+  },
+  "dependencies": {
+    "vega": "^6.4.2",
+    "vega-lite": "^6.5.0",
+    "yaml": "^2.7.0",
+    "zod": "4.6.7"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}
