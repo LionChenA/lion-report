@@ -91,15 +91,17 @@ async function formatBehaviorsModule(
 
 function writeOrVerify(targetPath: string, expectedContent: string, checkOnly: boolean): void {
   const current = existsSync(targetPath) ? readFileSync(targetPath, "utf8") : undefined;
+  const normalizedCurrent = current?.replaceAll("\r\n", "\n");
+  const normalizedExpected = expectedContent.replaceAll("\r\n", "\n");
   if (checkOnly) {
-    if (current !== expectedContent) {
+    if (normalizedCurrent !== normalizedExpected) {
       throw new Error(
         `Runtime bundle drift detected in ${targetPath}. Run \`pnpm bundle:runtime\` and commit the updated file.`,
       );
     }
     return;
   }
-  if (current !== expectedContent) {
+  if (normalizedCurrent !== normalizedExpected) {
     writeFileSync(targetPath, expectedContent, "utf8");
   }
 }
