@@ -119,7 +119,9 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     );
 
     const prevHome = process.env["HOME"];
+    const prevUserProfile = process.env["USERPROFILE"];
     process.env["HOME"] = fakeHome;
+    process.env["USERPROFILE"] = fakeHome;
     try {
       const seededTarget = join(workspace, "seeded-project");
       const stdout: string[] = [];
@@ -144,6 +146,8 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     } finally {
       if (prevHome === undefined) delete process.env["HOME"];
       else process.env["HOME"] = prevHome;
+      if (prevUserProfile === undefined) delete process.env["USERPROFILE"];
+      else process.env["USERPROFILE"] = prevUserProfile;
     }
   }, 60_000);
 
@@ -309,8 +313,12 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
     await mkdir(join(isoTmp, "keep-dir"), { recursive: true });
     await writeFile(join(isoTmp, "keep.html"), "<html></html>");
 
-    const prevTmp = process.env["TMPDIR"];
+    const prevTmpDir = process.env["TMPDIR"];
+    const prevTemp = process.env["TEMP"];
+    const prevTmp = process.env["TMP"];
     process.env["TMPDIR"] = isoTmp;
+    process.env["TEMP"] = isoTmp;
+    process.env["TMP"] = isoTmp;
     try {
       expect(await runCli(["clean", "--json"], makeIo(workspace).io)).toBe(0);
       await expect(stat(join(isoTmp, "lion-report-job-abc"))).rejects.toThrow();
@@ -321,8 +329,12 @@ describe("lion-report CLI commands over real 2x2 matrix", () => {
       expect((await stat(join(isoTmp, "keep-dir"))).isDirectory()).toBe(true);
       expect((await stat(join(isoTmp, "keep.html"))).isFile()).toBe(true);
     } finally {
-      if (prevTmp === undefined) delete process.env["TMPDIR"];
-      else process.env["TMPDIR"] = prevTmp;
+      if (prevTmpDir === undefined) delete process.env["TMPDIR"];
+      else process.env["TMPDIR"] = prevTmpDir;
+      if (prevTemp === undefined) delete process.env["TEMP"];
+      else process.env["TEMP"] = prevTemp;
+      if (prevTmp === undefined) delete process.env["TMP"];
+      else process.env["TMP"] = prevTmp;
     }
   });
 });
