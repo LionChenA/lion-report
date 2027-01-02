@@ -49,22 +49,34 @@ describe("built-in pure-data DESIGN.md themes", () => {
   const editorialCss = compileDesignMdTokens(EDITORIAL_MD, "editorial/DESIGN.md");
   const technicalCss = compileDesignMdTokens(TECHNICAL_MD, "technical/DESIGN.md");
 
-  it("matches every S-02 light/dark hex verbatim", () => {
+  it("matches every S-02 light/dark hex verbatim with static cascade fallbacks", () => {
     for (const [role, light, dark] of EDITORIAL_HEXES) {
+      expect(editorialCss).toContain(`  --color-${role}: ${light};`);
+      expect(editorialCss).toContain(`    --color-${role}: ${dark};`);
       expect(editorialCss).toContain(`  --color-${role}: light-dark(${light}, ${dark});`);
     }
     for (const [role, light, dark] of TECHNICAL_HEXES) {
+      expect(technicalCss).toContain(`  --color-${role}: ${light};`);
+      expect(technicalCss).toContain(`    --color-${role}: ${dark};`);
       expect(technicalCss).toContain(`  --color-${role}: light-dark(${light}, ${dark});`);
     }
   });
 
-  it("emits raw light/dark vars, scheme blocks, typography, radius, spacing, and deterministic bytes", () => {
+  it("emits raw light/dark vars, scheme blocks, @supports fallbacks, typography, radius, spacing, and deterministic bytes", () => {
     expect(editorialCss).toContain(":root {\n  color-scheme: light dark;");
+    expect(editorialCss).toContain("@media (prefers-color-scheme: dark) {\n  :root {");
     expect(editorialCss).toContain('html[data-theme="light"] {\n  color-scheme: light;\n}');
     expect(editorialCss).toContain('html[data-theme="dark"] {\n  color-scheme: dark;\n}');
+    expect(editorialCss).toContain("@supports not (color: light-dark(white, black)) {");
+    expect(editorialCss).toContain("@supports (color: light-dark(white, black)) {");
     expect(editorialCss).toContain(
       '  --font-display: Georgia, "Songti SC", "Noto Serif CJK SC", serif;',
     );
+    expect(editorialCss).toContain("  --weight-display: 600;");
+    expect(editorialCss).toContain("  --tracking-display: -0.02em;");
+    expect(editorialCss).toContain("  --weight-heading: 600;");
+    expect(editorialCss).toContain("  --tracking-heading: -0.01em;");
+    expect(editorialCss).toContain("  --weight-body: 400;");
     expect(editorialCss).toContain("  --text-mono: 0.875rem;");
     expect(editorialCss).toContain("  --leading-body: 1.7;");
     expect(editorialCss).toContain("  --rounded-lg: 12px;");
@@ -124,8 +136,11 @@ components:
 describe("compileDesignMdTokens", () => {
   it("compiles the full DESIGN.md token block and tolerates extra sections", () => {
     const css = compileDesignMdTokens(TOKEN_MD, "DESIGN.md");
+    expect(css).toContain("  --color-background: #ABCDEF;");
     expect(css).toContain("  --color-background: light-dark(#ABCDEF, #0B1116);");
     expect(css).toContain("  --font-display: Test Serif, serif;");
+    expect(css).toContain("  --weight-display: 600;");
+    expect(css).not.toContain("--tracking-display:");
     expect(css).toContain("  --leading-mono: 1.5;");
     expect(css).toContain("  --rounded-md: 6px;");
     expect(css).toContain("  --spacing-xl: 44px;");
@@ -145,6 +160,14 @@ describe("compileDesignMdTokens", () => {
     },
     { name: "missing typography role", mutate: (s) => s.replace(/  mono: .*\n/, "") },
     { name: "bad length token", mutate: (s) => s.replace('md: "6px"', 'md: "six"') },
+    {
+      name: "bad fontWeight",
+      mutate: (s) => s.replace("fontWeight: 600", "fontWeight: 999"),
+    },
+    {
+      name: "bad letterSpacing",
+      mutate: (s) => s.replace("fontWeight: 600", 'letterSpacing: "wide"'),
+    },
     {
       name: "unterminated fence",
       mutate: (s) => s.replace("---\n\n## Body", "## no closing fence"),

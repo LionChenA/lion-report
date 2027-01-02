@@ -112,10 +112,10 @@ npx lion-report add ./local-registry#@demo/NoteBadge
 npx lion-report update
 
 # Eject a built-in asset for local editing (or detach a locked asset)
-npx lion-report assets eject theme:editorial
+npx lion-report assets eject @lion-report/editorial
 
 # Remove an installed asset (blocks if referenced by another local template)
-npx lion-report remove component:NoteBadge
+npx lion-report remove @demo/NoteBadge
 ```
 
 ## Official Visualization Plugins

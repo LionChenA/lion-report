@@ -7,6 +7,7 @@ html {
   color: var(--color-foreground);
   font-family: var(--font-body);
   font-size: var(--text-body);
+  font-weight: var(--weight-body, 400);
   line-height: var(--leading-body);
 }
 
@@ -30,7 +31,9 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
   margin: var(--spacing-xl) 0 var(--spacing-sm);
   font-family: var(--font-heading);
   font-size: var(--text-heading);
+  font-weight: var(--weight-heading, 600);
   line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading, normal);
   color: var(--color-foreground);
   text-wrap: balance;
 }
@@ -39,7 +42,9 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
   margin: var(--spacing-lg) 0 var(--spacing-xs);
   font-family: var(--font-heading);
   font-size: calc(var(--text-heading) * 0.82);
+  font-weight: var(--weight-heading, 600);
   line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading, normal);
   color: var(--color-foreground);
 }
 
@@ -61,6 +66,7 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
 .lr-prose code {
   font-family: var(--font-mono);
   font-size: var(--text-mono);
+  font-weight: var(--weight-mono, 400);
   line-height: var(--leading-mono);
   background: var(--color-muted);
   border-radius: var(--rounded-sm);
