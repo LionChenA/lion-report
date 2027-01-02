@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "0.1",
+  "id": "@security-fixture/forbidden-liquid",
+  "kind": "component",
+  "version": "0.1.0",
+  "description": "Negative fixture using forbidden Liquid raw and include tags",
+  "license": "MIT",
+  "author": "security-fixture",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "ForbiddenLiquid",
+  "componentKind": "block",
+  "slots": "none",
+  "tokens": ["colors.card"]
+}

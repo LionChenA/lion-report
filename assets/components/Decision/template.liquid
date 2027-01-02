@@ -1,0 +1,17 @@
+{% assign resolved_status = status | default: 'approved' %}
+{% assign status_key = 'decision.status.' | append: resolved_status %}
+<section class="lr-decision" data-status="{{ resolved_status }}">
+  <header class="lr-decision-header">
+    <div class="lr-decision-heading">
+      <span class="lr-decision-badge" data-status="{{ resolved_status }}">{{ t[status_key] | default: resolved_status }}</span>
+      <h3 class="lr-decision-title">{{ title }}</h3>
+    </div>
+    {% if date or owner %}
+      <div class="lr-decision-meta">
+        {% if date %}<time class="lr-decision-date">{{ date }}</time>{% endif %}
+        {% if owner %}<span class="lr-decision-owner">{{ owner }}</span>{% endif %}
+      </div>
+    {% endif %}
+  </header>
+  <div class="lr-decision-body">{% slot %}</div>
+</section>

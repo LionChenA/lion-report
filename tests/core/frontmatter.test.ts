@@ -24,7 +24,7 @@ async function expectLionError(
 const VALID_DOC = [
   "---",
   "title: 测试报告",
-  "lang: zh",
+  "lang: zh-cn",
   "tags:",
   "  - core",
   "  - report",
@@ -34,13 +34,22 @@ const VALID_DOC = [
 ].join("\n");
 
 describe("parseDocumentFrontmatter", () => {
-  it("splits frontmatter and preserves the body line offset", () => {
+  it("splits frontmatter, canonicalizes BCP-47 lang, and preserves the body line offset", () => {
     const parsed = parseDocumentFrontmatter(VALID_DOC, "report.md");
     expect(parsed.frontmatter.title).toBe("测试报告");
-    expect(parsed.frontmatter.lang).toBe("zh");
+    expect(parsed.frontmatter.lang).toBe("zh-CN");
     expect(parsed.frontmatter.tags).toEqual(["core", "report"]);
     expect(parsed.body).toBe("\n## Body text");
     expect(parsed.bodyStartLine).toBe(8);
+  });
+
+  it("accepts arbitrary valid BCP-47 tags and @scope/name template & theme refs", () => {
+    const parsed = parseDocumentFrontmatter(
+      '---\ntitle: Quarterly Brief\nlang: ja\ntemplate: "@acme/exec-brief"\ntheme: "@acme/dark-paper"\n---\nBody\n',
+    );
+    expect(parsed.frontmatter.lang).toBe("ja");
+    expect(parsed.frontmatter.template).toBe("@acme/exec-brief");
+    expect(parsed.frontmatter.theme).toBe("@acme/dark-paper");
   });
 
   it("keeps a body with no leading blank line anchored at its line", () => {
@@ -63,7 +72,7 @@ describe("parseDocumentFrontmatter", () => {
     );
   });
 
-  it("fails frontmatter-invalid on missing title, unknown keys, and malformed fields", async () => {
+  it("fails frontmatter-invalid on missing title, unknown keys, malformed date/tags, and invalid BCP-47 lang", async () => {
     await expectLionError(
       () => parseDocumentFrontmatter("---\nlang: zh\n---\n"),
       "frontmatter-invalid",
@@ -85,7 +94,7 @@ describe("parseDocumentFrontmatter", () => {
       1,
     );
     await expectLionError(
-      () => parseDocumentFrontmatter("---\ntitle: A\nlang: fr\n---\n"),
+      () => parseDocumentFrontmatter('---\ntitle: A\nlang: "en_US"\n---\n'),
       "frontmatter-invalid",
       1,
     );
@@ -156,15 +165,46 @@ describe("resolveEffectiveBuildOptions", () => {
     }
   });
 
-  it("resolves lang, template, theme as CLI > frontmatter > config", () => {
-    const options = resolveEffectiveBuildOptions({
-      cli: { lang: "en" },
-      frontmatter: { title: "T", theme: "technical" },
-      config: {
-        ...config,
-        defaults: { ...config.defaults, template: "research", theme: "editorial" },
-      },
+  it("resolves theme as CLI > frontmatter > explicit project config > templateDefaultTheme > built-in editorial", () => {
+    // Template defaultTheme beats implicit built-in editorial when project config did not set theme
+    expect(
+      resolveEffectiveBuildOptions({
+        frontmatter: { title: "T" },
+        config,
+        templateDefaultTheme: "technical",
+      }).theme,
+    ).toBe("technical");
+
+    // Explicit project config defaults.theme beats templateDefaultTheme
+    expect(
+      resolveEffectiveBuildOptions({
+        frontmatter: { title: "T" },
+        config: {
+          ...config,
+          defaults: { ...config.defaults, theme: "editorial" },
+          explicitThemeConfigured: true,
+        },
+        templateDefaultTheme: "technical",
+      }).theme,
+    ).toBe("editorial");
+
+    // Frontmatter & CLI beat explicit project config
+    expect(
+      resolveEffectiveBuildOptions({
+        cli: { lang: "ja" },
+        frontmatter: { title: "T", theme: "@acme/slate" },
+        config: {
+          ...config,
+          defaults: { ...config.defaults, template: "research", theme: "editorial" },
+          explicitThemeConfigured: true,
+        },
+        templateDefaultTheme: "technical",
+      }),
+    ).toEqual({
+      lang: "ja",
+      template: "research",
+      theme: "@acme/slate",
+      toc: false,
     });
-    expect(options).toEqual({ lang: "en", template: "research", theme: "technical", toc: false });
   });
 });

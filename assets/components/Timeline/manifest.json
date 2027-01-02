@@ -1,8 +1,27 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/timeline",
   "kind": "component",
-  "schemaVersion": 1,
-  "name": "Timeline",
   "version": "0.1.0",
-  "description": "Chronological event list with per-item status indicators and monospace timestamps.",
-  "entry": "Timeline.astro"
+  "description": "Chronological event list with per-item status.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "Timeline",
+  "componentKind": "block",
+  "slots": "none",
+  "tokens": [
+    "colors.foreground",
+    "colors.muted-foreground",
+    "colors.border",
+    "colors.primary",
+    "colors.accent",
+    "colors.destructive",
+    "typography.mono",
+    "spacing.sm",
+    "spacing.md"
+  ]
 }

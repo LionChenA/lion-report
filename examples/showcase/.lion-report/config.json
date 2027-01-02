@@ -1,0 +1,13 @@
+{
+  "schemaVersion": "0.1",
+  "defaults": {
+    "lang": "en",
+    "template": "research",
+    "theme": "editorial",
+    "toc": true
+  },
+  "plugins": [
+    "../../packages/plugin-vega/dist/index.js",
+    "../../packages/plugin-graphviz/dist/index.js"
+  ]
+}

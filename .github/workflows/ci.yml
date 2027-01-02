@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+
+jobs:
+  verify:
+    name: ${{ matrix.os }} (Node 24)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Check pre-bundled browser runtime drift
+        run: pnpm bundle:runtime -- --check
+
+      - name: Build package dist
+        run: pnpm build:pkg
+
+      - name: Verify per-plugin physical storage ledger
+        run: pnpm verify:hygiene
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format check
+        run: pnpm fmt:check
+
+      - name: Test suite (core + workspace plugins)
+        run: pnpm test && pnpm -r --filter "./packages/*" --if-present test
+
+      - name: Double-build byte-determinism SHA-256 check
+        run: pnpm verify:determinism
+
+      - name: Verify package tarball & node_modules CLI execution
+        run: pnpm pack:verify
+
+      - name: Run reactor closure check
+        if: matrix.os == 'ubuntu-latest'
+        env:
+          REACTOR_AGENT: "1"
+        run: |
+          if ! command -v reactor >/dev/null 2>&1; then
+            echo "::notice::reactor binary unavailable; skipping until reactor-ts is published"
+            exit 0
+          fi
+          reactor check --close

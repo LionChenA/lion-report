@@ -7,6 +7,7 @@ html {
   color: var(--color-foreground);
   font-family: var(--font-body);
   font-size: var(--text-body);
+  font-weight: var(--weight-body, 400);
   line-height: var(--leading-body);
 }
 
@@ -24,16 +25,15 @@ hr { border: 0; border-top: 1px solid var(--color-border); margin: var(--spacing
 
 .lr-lang-pane { min-width: 0; }
 
-html[data-active-lang="zh"] [data-lang-pane="en"] { display: none; }
-html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
-
 .lr-prose { min-width: 0; }
 
 .lr-prose h2 {
   margin: var(--spacing-xl) 0 var(--spacing-sm);
   font-family: var(--font-heading);
   font-size: var(--text-heading);
+  font-weight: var(--weight-heading, 600);
   line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading, normal);
   color: var(--color-foreground);
   text-wrap: balance;
 }
@@ -42,7 +42,9 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
   margin: var(--spacing-lg) 0 var(--spacing-xs);
   font-family: var(--font-heading);
   font-size: calc(var(--text-heading) * 0.82);
+  font-weight: var(--weight-heading, 600);
   line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading, normal);
   color: var(--color-foreground);
 }
 
@@ -64,6 +66,7 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
 .lr-prose code {
   font-family: var(--font-mono);
   font-size: var(--text-mono);
+  font-weight: var(--weight-mono, 400);
   line-height: var(--leading-mono);
   background: var(--color-muted);
   border-radius: var(--rounded-sm);
@@ -119,8 +122,14 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
 
 .lr-prose mark { background: color-mix(in oklab, var(--color-accent) 24%, transparent); }
 
+.lr-math-display {
+  margin: var(--spacing-md) 0;
+  overflow-x: auto;
+  text-align: center;
+}
+
 @media print {
-  html[data-print-force-light="true"] { color-scheme: light; }
+  html[data-print-force-light="true"] { color-scheme: light !important; }
 
   .lr-btn-toggle, .lr-toc-sidebar { display: none !important; }
 
@@ -133,3 +142,13 @@ html[data-active-lang="en"] [data-lang-pane="zh"] { display: none; }
   }
 }
 `.trimStart();
+
+/** Generates dynamic BCP-47 pane visibility selectors for any active language pair. */
+export function buildBilingualPaneCss(langs: readonly [string, string]): string {
+  const esc = (tag: string): string => tag.replaceAll('"', '\\"');
+  const [a, b] = langs;
+  return [
+    `html[data-active-lang="${esc(a)}"] .lr-lang-pane:not([data-lang-pane="${esc(a)}"]) { display: none; }`,
+    `html[data-active-lang="${esc(b)}"] .lr-lang-pane:not([data-lang-pane="${esc(b)}"]) { display: none; }`,
+  ].join("\n");
+}

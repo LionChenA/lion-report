@@ -1,40 +1,40 @@
 # AGENTS.md · lion-report Workspace Manual
 
-> Static single-file HTML report factory: compile plain Markdown into 100% self-contained, offline-openable report HTML. This repo is governed by `git-reactor 0.1.0` (progressive `.md` formalization DAG); unmarked `.md` files are ignored by the governor.
+> Static single-file HTML report factory: compile plain Markdown and controlled MDX into 100% self-contained, offline-openable report HTML. This repo is governed by `reactor-ts` (`0.1.0` progressive `.md` state-machine linter & `.reactor/ledger.toml` dual-hash ledger); unmarked `.md` files are ignored by the governor.
 
 ## Mission
 
-`lion-report` turns everyday agent-session reports (Markdown) into deterministic, token-cheap, single-file static HTML: open L1-L4 primitives in, one portable `report.html` out. Themes, templates, and components are versioned assets, never regenerated per session, so style and structure stop drifting. The repo starts self-hosted but keeps community-neutral naming so it can open-source later without renames.
+`lion-report` turns everyday agent-session reports (Markdown/MDX) into deterministic, token-cheap, single-file static HTML: open L1-L4 primitives in, one portable `report.html` out. Themes, templates, and components are versioned pure-data assets, never regenerated per session, so style and structure stop drifting. The repo keeps community-neutral naming across CSS variables, `<lr-*>` tags, and asset protocols.
 
-## Current Landed Baseline (Demo v0, `S-01..S-03` at `lattice`)
+## Current Landed Baseline (`M0`–`M3` Complete for `v0.1.0`, `S-01..S-03` Anchored at `lattice`)
 
-- Scope currently implemented in `src/`: L1-L4 only (Design Tokens, document AST, browser-native behavior primitives, 7-primitive catalog), rendered by Astro 7 (static single-file) over a pure Vanilla core, with Cordis 4 RC thin shell + `src/bin/vanilla.ts` escape hatch.
-- Toolchain: Node 24 + pnpm + TypeScript (strict) + Vitest + Oxlint/Oxfmt.
-- Dependency discipline: no heavyweight design libraries in repo deps (`impeccable` stays out; it may run only as an optional external 0-token `impeccable detect` acceptance command).
-- `S-01`, `S-02`, and `S-03` stay aligned with the current disk codebase until M2 migration lands (`R-02` probe and `D-05` graduation to `stone` are complete).
+- **Core compiler (`src/core/`, 100% pure Vanilla TypeScript, zero `cordis` imports)**: direct `unified` + `remark-gfm` (+ `remark-math`) MDAST pipeline (`.md` pure CommonMark/GFM; `.mdx` `+ remark-mdx` Safe MDX AST gate) -> 4-point locked `liquidjs` sandbox -> `ajv` Draft 2020-12 `schema.json` validation -> `lightningcss` (`1.33.0`, CSS Nesting lowering, recursive `:is/:where/:not/:has/:nth-child` selector guard, `<lr-*>` Light DOM auto-scoping, deterministic minification) -> `parse5` + `lightningcss` `guardSingleFile()` + mandatory `<meta>` CSP (`connect-src 'none'`).
+- **Built-in assets, distribution & display (`assets/`, `locales/`, `skills/`)**: 11 isomorphic pure-data `manifest 0.1` assets (`2` themes, `2` templates, `7` Light DOM `<lr-*>` components), 5 `vite.build`-bundled L1 behavior IIFEs (`theme-toggle`, `lang-toggle`, `copy-code`, `tabs`, `sort-table`), lazy 25-language precompiled pure-JS Shiki, lazy on-demand 20-`woff2` KaTeX, implicit `root: true` 3-tier `ReportConfig`, 4-tier `AssetResolver`, BCP-47 `locales/{en,zh}.json`, `registry.json` (`0.1`) staged atomic `add`/`update`/`remove`/`assets eject` + timestamp-free `lock.json`, and bundled `skills/lion-report/SKILL.md`.
+- **Cordis 4 plugin host, visualization plugins & Vite 8 toolchain (`src/cordis/`, `src/vite/`, `src/bin/`, `packages/plugin-{vega,graphviz}/`)**: `"Everything is a Plugin"` `CordisPluginHost` (`ctx.use()` + `ReportService.batch()` transactional Fiber lifecycle), `src/bin/vanilla.ts` zero-Cordis escape hatch, `lion-report/vite` (`vite@8.4.1`, `< 5 ms` zero-reload `lr:css-update` HMR, `server.ssrLoadModule` local `.ts` plugin hot-reload, Shadow DOM `<lr-dev-workbench>`), and official `@lion-report/plugin-{vega,graphviz}` (`codeBlock` slot + `validate?()` preflight + CJK safe margins + `0` `.node` binaries).
+- **Toolchain & storage hygiene**: Node 24 + pnpm workspace + TypeScript (strict) + Vitest + Oxlint/Oxfmt; `scripts/verify-hygiene.ts` enforces per-plugin `USS/PSS` + 4 KiB physical block conservation (`lion-report:kernel` `<= 25 MiB PSS` / `0` `.node`, restricting allowlisted N-API `.node` bindings strictly to `lion-report:vite-toolchain`). No heavyweight design libraries in repo deps (`impeccable` stays out).
 
-## Ratified OSS `0.1` Target & Roadmap (`D-05` at `stone`, `R-02`, `I-02`, `docs/ROADMAP.md`)
+## Post-Demo Roadmap (`v0.2+`, See `D-04`, `I-02`, `docs/ROADMAP.md`)
 
-- Core architecture: Astro leaves the core; core stays **100% pure JS with zero native binaries** over `unified` (unified across Report and future HTML Slides) + locked `liquidjs` + `ajv` (JSON Schema Draft 2020-12) + pure-JS PostCSS + `parse5` Guard + mandatory `<meta>` CSP + Node 24 native Dev Server with Shadow DOM workbench.
-- Core built-in display (Option A, lazy-loaded, configurable off via `features.*`): `shiki/core` + JS regex engine + 25 curated `@shikijs/langs-precompiled` languages; `katex` defaulting to `output: "htmlAndMathml"` with on-demand 20-`woff2` base64 inlining (or `"mathml"` / `false`).
-- Two-species external extensions: (1) **shareable pure-data assets** (`manifest` `schemaVersion: "0.1"`, fixed-filename allowlists, zero build-time code, 5 built-in L1 behaviors, shadcn-style `add`/`update`/`remove`/`eject` + Git-committed 3-state modding + `lock.json`), and (2) **Cordis capability plugins** (explicit project config + `package.json` exact pin, 5 standard-format slots, unconditionally Guard+CSP gated; Demo `0.1` ships optional `@lion-report/plugin-vega` and `@lion-report/plugin-graphviz`).
-- Hermetic config & i18n: implicit `root: true` on `.lion-report/config.json`, BCP-47 everywhere (default `"en"`), unified zero-dep `locales/<bcp47>.json` (`en` + `zh` in `0.1`), and in-repo npm-shipped `skills/lion-report/` + pure-stdout `lion-report agent-guide`.
-- Dev-state skills: lightweight spec sources only — [`GoogleChrome/modern-web-guidance-src`](https://github.com/GoogleChrome/modern-web-guidance-src) (binding for both repo dev and user `dev` mode) and `@google/design.md` CLI.
-- Release split & Roadmap: Report ships first as Demo `0.1` inside a clean pnpm workspace alongside optional `@lion-report/plugin-{vega,graphviz}`; the `lion-slide` prototype (`D-04`) stays isolated on branch `feat/slides` (zero heavy Slides deps on the `v0.1` branch) and migrates into `packages/slides` as an experimental `v0.2` plugin alongside L2 runtime-JS research (`R-03`). L5 Agent Generative UI stays post-`v1.0` evaluation; `AG-UI` is explicitly unsupported. See `docs/ROADMAP.md` and `docs/issues/I-02-oss-v01-implementation-plan.md`.
+- **Release split & Roadmap**: Report ships first as `v0.1.0` alongside optional `@lion-report/plugin-{vega,graphviz}` and self-hosted bilingual showcase (`examples/showcase/`); the `lion-slide` prototype (`D-04`) stays isolated on branch `feat/slides` (zero heavy Slides deps on the `v0.1` branch) and migrates into `packages/slides` as an experimental `v0.2` plugin alongside L2 runtime-JS research (`R-03`). L5 Agent Generative UI stays post-`v1.0` evaluation; `AG-UI` is explicitly unsupported. See `docs/ROADMAP.md` and `docs/issues/I-02-oss-v01-implementation-plan.md`.
 
-## Wayfinder -> git-reactor Crystallization Seam
+## Browser Support & Release Policy
 
-Planning lives in the gitignored `.scratch/` (`.scratch/demo-v0/` archived; `.scratch/oss-v0.1/` active design map & tickets 05-09); contracts live in the governed `docs/` graph (premises -> research -> decisions -> specs -> issues). The seam is one-way: every resolved `.scratch/` ticket must be crystallized into the matching `docs/` node, then gated by `REACTOR_AGENT=1 git-reactor check --cohesion` and `ack --all` before the next ticket is claimed. Governed `depends_on` edges must never point into `.scratch/` or into another repository; `.scratch/` files may link into `docs/` freely.
+- **Browser Support (`modern-web-guidance` skill at `.agents/skills/modern-web-guidance/SKILL.md`)**: Core readability & layout target **Baseline Widely Available** (Chrome 110 / Safari 16.4 / Firefox 110+) plus clean `@media print` output; Newly/Limited Available CSS features (`text-wrap: balance/pretty`, `::details-content`, `scroll-target-group`, `contrast-color()`) may be used strictly as **zero-JS progressive enhancement** with static cascade fallbacks for core color/layout declarations and zero JS polyfills.
+- **Multi-Package Release**: Publish `lion-report`, `@lion-report/plugin-vega`, and `@lion-report/plugin-graphviz` to public npm via Changesets (`.changeset/config.json`) and `.github/workflows/release.yml` (`pnpm -r publish --access public --provenance`), keeping runtime ESM output package-manager neutral (`npm`/`pnpm`/`yarn`/`bun` on Node >= 24).
 
-<!-- git-reactor:begin -->
-## git-reactor Workspace Governance
+## Wayfinder -> reactor-ts Crystallization Seam
 
-This repository governs `.md` specs whose YAML frontmatter sets `reactor: true` (unmarked `.md` files are ignored).
-- Skill reference: `skills/agent-reactor/SKILL.md`.
-- Binary resolution: `git-reactor` on `PATH`, else `./target/release/git-reactor` or `./target/debug/git-reactor`.
-- Always set `REACTOR_AGENT=1` for compact TOON output.
-- Discover graph & holes: `status`, `query --holes`, `inspect <id|path>`.
-- Opt in `.md` files with `adopt <paths...>`; update digests with `ack --all`.
-- Before finishing any turn that edits governed `.md` or anchored files, run `REACTOR_AGENT=1 git-reactor check --cohesion` (even without `git commit`).
-- Never emit `Reactor-Override:` trailers when `REACTOR_AGENT=1`.
-<!-- git-reactor:end -->
+Planning lives in the gitignored `.scratch/` (`.scratch/demo-v0/` archived; `.scratch/oss-v0.1/` active transient execution plans); contracts live in the governed `docs/` graph (premises -> research -> decisions -> specs -> issues). The seam is one-way: every resolved `.scratch/` ticket must be crystallized into the matching `docs/` node, then gated by `REACTOR_AGENT=1 reactor check --close` (and Reviewer Subagent audit + `reactor sync` for any `paired_diffs`) before the next ticket is claimed. Governed `[basis:: ...]` edges must never point into `.scratch/` or into another repository; `.scratch/` files may link into `docs/` freely.
+
+<!-- reactor-ts:begin -->
+## reactor-ts Workspace Governance
+
+This repository governs `.md` documents whose YAML frontmatter sets strict boolean `reactor: true` (unmarked `.md` files are ignored) against the external `.reactor/ledger.toml` dual-hash ledger.
+- Skill reference & mandatory 4-step closure protocol: `.reactor/SKILL.md`.
+- Binary resolution: `reactor` on `PATH`.
+- Always set `REACTOR_AGENT=1` for compact TOON v4.4 output.
+- Discover graph & sync state: `REACTOR_AGENT=1 reactor status` and `REACTOR_AGENT=1 reactor inspect <uri|uri#^slug-id>`.
+- In-flight edits: bare `reactor check` on `worktree` is non-blocking (`exit 0`) unless a `- [ ] -> - [x]` flip or `state -> done` transition auto-triggers closure.
+- Closure gate: before finishing any turn that closes tasks, edits anchored slices, or prepares a commit, run `REACTOR_AGENT=1 reactor check --close` (or `--staged`).
+- Paired Anchor Diff review: whenever `check --close` emits `paired_diffs`, audit every card through a fresh, context-isolated Reviewer Subagent before advancing `.reactor/ledger.toml` via `REACTOR_AGENT=1 reactor sync <target...|--reviewed>`, then re-run `REACTOR_AGENT=1 reactor check --close` (`exit 0`).
+<!-- reactor-ts:end -->

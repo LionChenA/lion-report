@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runVanillaCli } from "../../src/bin/vanilla.ts";
 import { checkReport, cleanTempWorkspaces, initReportWorkspace } from "../../src/core/index.ts";
 import type { CliJsonEnvelope } from "../../src/core/index.ts";
-import { runSyncSkill, syncSkillContent } from "../../scripts/sync-skill.ts";
 
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 let workspace: string;
@@ -56,7 +55,12 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
   });
 
   it("runs catalog, check, and real 2x2 build with identical 0/1/2 exit codes and JSON envelopes", async () => {
-    await initReportWorkspace({ targetDir: workspace, template: "brief", lang: "zh" });
+    await initReportWorkspace({
+      targetDir: workspace,
+      template: "brief",
+      lang: "zh",
+      userConfigDir: join(workspace, "no-user"),
+    });
 
     const catOut: string[] = [];
     expect(
@@ -83,7 +87,7 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
       }),
     ).toBe(0);
     expect(bldOut.join("")).toContain("✓ build:");
-    expect(await readFile(outHtml, "utf8")).toContain("#F6F8FA");
+    expect(await readFile(outHtml, "utf8")).toMatch(/#f6f8fa/i);
 
     await writeFile(join(workspace, "bad.mdx"), "---\ntitle: bad\n---\n\n<FakeTag />\n");
     const badErr: string[] = [];
@@ -91,6 +95,16 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
       await runVanillaCli(["check", "bad.mdx"], { cwd: workspace, stderr: (c) => badErr.push(c) }),
     ).toBe(1);
     expect(badErr.join("")).toContain("[FAIL] unknown-tag");
+    expect(badErr.join("")).toContain("  ↳ Fix:");
+
+    const badErrZh: string[] = [];
+    expect(
+      await runVanillaCli(["check", "bad.mdx", "--ui-lang", "zh"], {
+        cwd: workspace,
+        stderr: (c) => badErrZh.push(c),
+      }),
+    ).toBe(1);
+    expect(badErrZh.join("")).toContain("  ↳ 修复:");
 
     const dashOut: string[] = [];
     expect(
@@ -111,12 +125,14 @@ describe("zero-Cordis vanilla entrypoint and pure core invariants", () => {
   }, 120_000);
 });
 
-describe("workspace helpers and sync-skill script", () => {
+describe("workspace helpers", () => {
   it("scaffolds a valid workspace with initReportWorkspace and guards overwrite unless force is set", async () => {
+    const noUserDir = join(workspace, "no-user");
     const res = await initReportWorkspace({
       targetDir: workspace,
       template: "research",
       lang: "en",
+      userConfigDir: noUserDir,
     });
     expect((await stat(res.reportPath)).isFile()).toBe(true);
     expect((await stat(res.configPath)).isFile()).toBe(true);
@@ -124,7 +140,9 @@ describe("workspace helpers and sync-skill script", () => {
     expect(preflight.lang).toBe("en");
     expect(preflight.template).toBe("research");
 
-    await expect(initReportWorkspace({ targetDir: workspace })).rejects.toMatchObject({
+    await expect(
+      initReportWorkspace({ targetDir: workspace, userConfigDir: noUserDir }),
+    ).rejects.toMatchObject({
       code: "init-target-exists",
       exitCode: 2,
     });
@@ -133,6 +151,7 @@ describe("workspace helpers and sync-skill script", () => {
       template: "brief",
       lang: "zh",
       force: true,
+      userConfigDir: noUserDir,
     });
     expect(forced.lang).toBe("zh");
     expect(forced.template).toBe("brief");
@@ -154,46 +173,5 @@ describe("workspace helpers and sync-skill script", () => {
     expect(second).toEqual({ removedCount: 1, removedPaths: [cacheDir] });
     expect((await stat(join(workspace, "report.html"))).isFile()).toBe(true);
     expect((await stat(join(workspace, "notes.md"))).isFile()).toBe(true);
-  });
-
-  it("synchronizes <!-- catalog:begin -->...<!-- catalog:end --> idempotently and detects drift on --check", async () => {
-    const skillPath = join(workspace, "SKILL.md");
-    const original =
-      "# Lion Report\n\n<!-- catalog:begin -->\nstale\n<!-- catalog:end -->\n\nFooter prose.\n";
-    await writeFile(skillPath, original, "utf8");
-
-    const driftErr: string[] = [];
-    expect(
-      await runSyncSkill(["--check", "--target", skillPath], { stderr: (c) => driftErr.push(c) }),
-    ).toBe(1);
-    expect(driftErr.join("")).toContain("skill-drift");
-
-    const syncOut: string[] = [];
-    expect(await runSyncSkill(["--target", skillPath], { stdout: (c) => syncOut.push(c) })).toBe(0);
-    const updated = await readFile(skillPath, "utf8");
-    expect(updated).toContain("### Callout");
-    expect(updated).toContain("### Badge");
-    expect(updated).toContain("Footer prose.\n");
-    expect(syncSkillContent(updated)).toBe(updated);
-
-    const cleanOut: string[] = [];
-    expect(
-      await runSyncSkill(["--check", "--target", skillPath], { stdout: (c) => cleanOut.push(c) }),
-    ).toBe(0);
-    expect(
-      await runSyncSkill(["--", "--check", "--target", skillPath], {
-        stdout: (c) => cleanOut.push(c),
-      }),
-    ).toBe(0);
-
-    await writeFile(join(workspace, "broken-skill.md"), "# No markers here\n", "utf8");
-    expect(
-      await runSyncSkill(["--target", join(workspace, "broken-skill.md")], {
-        stderr: () => undefined,
-      }),
-    ).toBe(2);
-    expect(
-      await runSyncSkill(["--target", join(workspace, "missing.md")], { stderr: () => undefined }),
-    ).toBe(2);
   });
 });

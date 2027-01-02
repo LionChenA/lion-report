@@ -1,11 +1,13 @@
-import { mkdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { lookupAssetByRef, resolveAssetCatalog } from "../assets/index.ts";
 import { errnoStyleCode } from "../build/fs-utils.ts";
+import { loadUserCliPrefs } from "../config/loader.ts";
 import { LionReportError } from "../errors.ts";
-import { buildProjectShowcaseBundle, materializeShowcaseFiles } from "../showcase/index.ts";
+import { DEFAULT_REPORT_LANG, canonicalizeBcp47 } from "../i18n/index.ts";
 import type { ReportLang } from "../types.ts";
 
-export type InitTemplateName = "brief" | "research";
+export type InitTemplateName = string;
 
 export interface InitReportWorkspaceOptions {
   readonly targetDir?: string | undefined;
@@ -20,9 +22,6 @@ export interface InitReportWorkspaceResult {
   readonly targetDir: string;
   readonly reportPath: string;
   readonly configPath: string;
-  readonly guideZhPath: string;
-  readonly guideEnPath: string;
-  readonly showcaseSvgPath: string;
   readonly template: InitTemplateName;
   readonly lang: ReportLang;
 }
@@ -44,45 +43,46 @@ async function fileExists(path: string): Promise<boolean> {
   }
 }
 
-function sampleReportMdx(template: InitTemplateName, lang: ReportLang): string {
-  if (lang === "en") {
+function sampleReportMdx(template: string, lang: ReportLang): string {
+  const isZh = lang === "zh" || lang.startsWith("zh-");
+  if (!isZh) {
     return `---
 title: "Sample Report"
 subtitle: "Scaffolded by lion-report init"
-lang: en
+lang: ${lang}
 template: ${template}
 summary: "Minimal valid report exercising Frontmatter, Callout, and KpiGrid primitives."
 ---
 
 ## Overview
 
-<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report dev report.mdx\` for live preview, or inspect the auto-generated full-feature guide in \`.lion-report/guide.en.mdx\`.</Callout>
+<Callout tone="info" title="Getting started">Edit report.mdx and run \`lion-report dev report.mdx\` for live preview, or toggle to the Master Guide inside the Dev Workbench.</Callout>
 
 <KpiGrid columns={2} items={[{ label: "Primitives", value: "7", tone: "success" }, { label: "Status", value: "Ready", tone: "neutral" }]} />
 
 ## Next Steps
 
-- Open \`lion-report dev report.mdx\` and use the bottom Astro Dev Toolbar to toggle between your report and the Master Guide.
+- Open \`lion-report dev report.mdx\` and use the Dev Workbench to toggle between your report and the Master Guide.
 - Customize theme and template settings in \`.lion-report/config.json\`.
 `;
   }
   return `---
 title: "示例报告"
 subtitle: "由 lion-report init 生成"
-lang: zh
+lang: ${lang}
 template: ${template}
 summary: "包含 Frontmatter、Callout 与 KpiGrid 原语的最小可用报告示例。"
 ---
 
 ## 概览
 
-<Callout tone="info" title="开始编写">编辑 report.mdx 并运行 \`lion-report dev report.mdx\` 实时热更新预览；完整原语用法与基准母版已自动生成于 \`.lion-report/guide.zh.mdx\`。</Callout>
+<Callout tone="info" title="开始编写">编辑 report.mdx 并运行 \`lion-report dev report.mdx\` 实时热更新预览，或通过页面底部 Dev Workbench 切换查看全量原语母版指南。</Callout>
 
 <KpiGrid columns={2} items={[{ label: "内置原语", value: "7", tone: "success" }, { label: "状态", value: "就绪", tone: "neutral" }]} />
 
 ## 下一步
 
-- 运行 \`lion-report dev report.mdx\`，通过页面底部 Astro Dev Toolbar 随时切换主题、模板、双语及「当前报告 ↔ 全量母版指南」。
+- 运行 \`lion-report dev report.mdx\`，通过页面底部 Dev Workbench 随时切换主题、模板、语言及「当前报告 ↔ 全量母版指南」。
 - 在 \`.lion-report/config.json\` 中调整默认主题与模板。
 `;
 }
@@ -91,8 +91,19 @@ export async function initReportWorkspace(
   options: InitReportWorkspaceOptions = {},
 ): Promise<InitReportWorkspaceResult> {
   const targetDir = resolve(options.targetDir ?? process.cwd());
-  const template: InitTemplateName = options.template ?? "brief";
-  const lang: ReportLang = options.lang ?? "zh";
+  const userPrefs = await loadUserCliPrefs(options.userConfigDir);
+  const requestedTemplate = (options.template ?? userPrefs.init?.template ?? "brief").trim();
+  if (requestedTemplate.length === 0) {
+    throw new LionReportError({
+      code: "invalid-option",
+      exitCode: 2,
+      message: "--template cannot be empty.",
+    });
+  }
+  const lang: ReportLang = canonicalizeBcp47(
+    options.lang ?? userPrefs.init?.lang ?? DEFAULT_REPORT_LANG,
+  );
+  const theme = userPrefs.init?.theme ?? "editorial";
   const force = options.force ?? false;
 
   const reportPath = join(targetDir, "report.mdx");
@@ -116,28 +127,55 @@ export async function initReportWorkspace(
     }
   }
 
-  await mkdir(configDir, { recursive: true });
-  await writeFile(reportPath, sampleReportMdx(template, lang), "utf8");
-  const configJson = `${JSON.stringify({ defaults: { lang, template, theme: "editorial" } }, null, 2)}\n`;
-  await writeFile(configPath, configJson, "utf8");
-
-  const showcaseBundle = await buildProjectShowcaseBundle({
+  const assets = await resolveAssetCatalog({
     projectRoot: targetDir,
-    userConfigDir: options.userConfigDir,
     builtinAssetsDir: options.builtinAssetsDir,
-    template,
-    theme: "editorial",
   });
-  const guidePaths = await materializeShowcaseFiles(configDir, showcaseBundle);
+  const tplAsset = lookupAssetByRef(assets.templates, requestedTemplate, "template");
+  if (tplAsset === undefined && (options.template !== undefined || assets.templates.size > 0)) {
+    const message = `Template "${requestedTemplate}" not found in any asset tier`;
+    throw new LionReportError({
+      code: "asset-not-found",
+      exitCode: 2,
+      message,
+      hint: "Built-in templates: brief, research. Custom templates resolve from .lion-report/templates/.",
+      diagnostics: [{ severity: "error", code: "asset-not-found", message }],
+    });
+  }
+
+  const effectiveTemplate = tplAsset?.shortName ?? requestedTemplate;
+  const isZh = lang === "zh" || lang.startsWith("zh-");
+  let initialMdx = sampleReportMdx(effectiveTemplate, lang);
+
+  if (
+    tplAsset !== undefined &&
+    tplAsset.files.includes("starter.mdx") &&
+    !(isZh && tplAsset.tier === 4)
+  ) {
+    const rawStarter = await readFile(join(tplAsset.dirPath, "starter.mdx"), "utf8");
+    initialMdx = /^lang:\s*.+$/m.test(rawStarter)
+      ? rawStarter.replace(/^lang:\s*.+$/m, `lang: ${lang}`)
+      : rawStarter;
+  }
+
+  await mkdir(configDir, { recursive: true });
+  await writeFile(reportPath, initialMdx, "utf8");
+  const configJson = `${JSON.stringify(
+    {
+      schemaVersion: "0.1",
+      root: true,
+      defaults: { lang, template: requestedTemplate, theme },
+    },
+    null,
+    2,
+  )}\n`;
+  await writeFile(configPath, configJson, "utf8");
 
   return {
     targetDir,
     reportPath,
     configPath,
-    guideZhPath: guidePaths.guideZhPath,
-    guideEnPath: guidePaths.guideEnPath,
-    showcaseSvgPath: guidePaths.showcaseSvgPath,
-    template,
+    template: requestedTemplate,
     lang,
   };
 }

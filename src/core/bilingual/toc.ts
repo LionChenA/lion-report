@@ -1,3 +1,4 @@
+import type { MdNode } from "../gate/index.ts";
 import type { ReportLang } from "../types.ts";
 
 export interface SlugOptions {
@@ -16,8 +17,15 @@ export interface TocOptions {
   readonly langPrefix?: ReportLang | undefined;
 }
 
-const HEADING_RE = /^ {0,3}(#{2,3})\s+(.+?)\s*#*\s*$/;
-const FENCE_RE = /^ {0,3}(`{3,}|~{3,})/;
+export function extractPlainText(node: MdNode): string {
+  if (typeof node.value === "string") {
+    return node.value;
+  }
+  if (!Array.isArray(node.children)) {
+    return "";
+  }
+  return node.children.map(extractPlainText).join("");
+}
 
 export function slugifyHeading(text: string, options?: SlugOptions): string {
   const base = text
@@ -33,38 +41,38 @@ export function slugifyHeading(text: string, options?: SlugOptions): string {
   return count === 0 ? slug : `${slug}-${count}`;
 }
 
-export function extractTocEntries(markdownBody: string, options?: TocOptions): TocEntry[] {
+export function extractTocEntries(root: MdNode | undefined, options?: TocOptions): TocEntry[] {
+  if (root === undefined) return [];
   const seen = new Map<string, number>();
   const roots: TocEntry[] = [];
   let currentH2: TocEntry | undefined;
-  let fenceMarker: string | undefined;
-  for (const line of markdownBody.split("\n")) {
-    const fence = FENCE_RE.exec(line);
-    if (fence !== null) {
-      const marker = fence[1] ?? "";
-      if (fenceMarker === undefined) fenceMarker = marker;
-      else if (marker.charAt(0) === fenceMarker.charAt(0)) fenceMarker = undefined;
-      continue;
+
+  function visit(node: MdNode): void {
+    if (node.type === "heading") {
+      if (node.depth === 2 || node.depth === 3) {
+        const text = extractPlainText(node).trim();
+        const entry: TocEntry = {
+          id: slugifyHeading(text, { langPrefix: options?.langPrefix, seen }),
+          text,
+          depth: node.depth,
+          children: [],
+        };
+        if (node.depth === 2) {
+          roots.push(entry);
+          currentH2 = entry;
+        } else if (currentH2 !== undefined) {
+          currentH2.children.push(entry);
+        } else {
+          roots.push(entry);
+        }
+      }
+      return;
     }
-    if (fenceMarker !== undefined) continue;
-    const match = HEADING_RE.exec(line);
-    if (match === null) continue;
-    const depth = match[1]?.length === 2 ? 2 : 3;
-    const text = (match[2] ?? "").trim();
-    const entry: TocEntry = {
-      id: slugifyHeading(text, { langPrefix: options?.langPrefix, seen }),
-      text,
-      depth,
-      children: [],
-    };
-    if (depth === 2) {
-      roots.push(entry);
-      currentH2 = entry;
-    } else if (currentH2 !== undefined) {
-      currentH2.children.push(entry);
-    } else {
-      roots.push(entry);
+    for (const child of node.children ?? []) {
+      visit(child);
     }
   }
+
+  visit(root);
   return roots;
 }

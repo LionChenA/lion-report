@@ -1,0 +1,24 @@
+---
+title: "Sample Executive Brief"
+subtitle: "Scaffolded by lion-report init"
+lang: en
+template: brief
+summary: "Minimal single-file report exercising Frontmatter, Callout, and KpiGrid primitives."
+---
+
+## Overview
+
+<Callout tone="info" title="Getting started">Edit `report.mdx` and run `lion-report dev report.mdx` for live preview, or switch to the Master Guide inside the Dev Workbench.</Callout>
+
+<KpiGrid
+  columns={2}
+  items={[
+    { label: "Primitives", value: "7", tone: "success" },
+    { label: "Offline CSP", value: "Active", tone: "neutral" }
+  ]}
+/>
+
+## Next Steps
+
+- Run `lion-report dev report.mdx` and toggle between your report and the Master Guide in the Workbench pill.
+- Adjust theme, template, and display features in `.lion-report/config.json`.

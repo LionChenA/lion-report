@@ -1,0 +1,18 @@
+{
+  "schemaVersion": "0.1",
+  "id": "@security-fixture/undeclared-behavior",
+  "kind": "component",
+  "version": "0.1.0",
+  "description": "Negative fixture using undeclared and unknown data-lr-behavior attributes",
+  "license": "MIT",
+  "author": "security-fixture",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "UndeclaredBehavior",
+  "componentKind": "block",
+  "slots": "none",
+  "tokens": ["colors.card"],
+  "behaviors": []
+}

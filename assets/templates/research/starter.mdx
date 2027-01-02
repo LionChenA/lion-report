@@ -1,0 +1,25 @@
+---
+title: "Sample Research Report"
+subtitle: "Scaffolded by lion-report init"
+lang: en
+template: research
+summary: "Two-column research report exercising sticky sidebar TOC, Callout, KpiGrid, and Decision primitives."
+---
+
+## Executive Findings
+
+<Callout tone="verdict" title="Key Verdict">Edit `report.mdx` and run `lion-report dev report.mdx` for live preview, or switch to the Master Guide inside the Dev Workbench.</Callout>
+
+<KpiGrid
+  columns={2}
+  items={[
+    { label: "Primitives", value: "7", tone: "success" },
+    { label: "Offline CSP", value: "Active", tone: "neutral" }
+  ]}
+/>
+
+## Architecture Decision
+
+<Decision title="Pure-Data Isomorphic Assets" status="approved">
+All templates, components, and themes execute zero build-time JavaScript.
+</Decision>

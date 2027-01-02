@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { validateBilingualPair } from "../../src/core/bilingual/pair.ts";
 import { extractTocEntries, slugifyHeading } from "../../src/core/bilingual/toc.ts";
+import { parseBody } from "../../src/core/gate/index.ts";
+
+const parseMd = (md: string) => parseBody(md, { mode: "md" });
 import { DEFAULT_REPORT_CONFIG } from "../../src/core/config/schema.ts";
 import { LionReportError } from "../../src/core/errors.ts";
 import type { ReportConfig } from "../../src/core/types.ts";
@@ -8,6 +11,7 @@ import type { ReportConfig } from "../../src/core/types.ts";
 const CONFIG: ReportConfig = {
   ...DEFAULT_REPORT_CONFIG,
   defaults: { ...DEFAULT_REPORT_CONFIG.defaults, theme: "technical", template: "research" },
+  explicitThemeConfigured: true,
 };
 
 function expectLionError(run: () => unknown, code: string, exitCode: 1 | 2): void {
@@ -23,15 +27,29 @@ function expectLionError(run: () => unknown, code: string, exitCode: 1 | 2): voi
 }
 
 describe("validateBilingualPair", () => {
-  it("resolves distinct langs and shares template & theme", () => {
-    const resolution = validateBilingualPair(
-      { title: "报告", lang: "zh" },
-      { title: "Report", lang: "en" },
-      { config: CONFIG },
-    );
-    expect(resolution).toEqual({
+  it("resolves arbitrary distinct BCP-47 pairs (zh/en, ja/en-US) and shares template & theme", () => {
+    expect(
+      validateBilingualPair(
+        { title: "报告", lang: "zh" },
+        { title: "Report", lang: "en" },
+        { config: CONFIG },
+      ),
+    ).toEqual({
       lang: "zh",
       altLang: "en",
+      template: "research",
+      theme: "technical",
+    });
+
+    expect(
+      validateBilingualPair(
+        { title: "四半期レポート", lang: "ja" },
+        { title: "Quarterly Report", lang: "en-us" },
+        { config: CONFIG },
+      ),
+    ).toEqual({
+      lang: "ja",
+      altLang: "en-US",
       template: "research",
       theme: "technical",
     });
@@ -47,7 +65,7 @@ describe("validateBilingualPair", () => {
     expect(resolution.theme).toBe("editorial");
   });
 
-  it("falls back to config.defaults.lang on both sides and then conflicts", () => {
+  it("falls back to config.defaults.lang on both sides and conflicts when identical", () => {
     expectLionError(
       () => validateBilingualPair({ title: "一" }, { title: "one" }, { config: CONFIG }),
       "bilingual-lang-conflict",
@@ -55,12 +73,12 @@ describe("validateBilingualPair", () => {
     );
   });
 
-  it("rejects explicit identical langs and CLI-forced identical langs", () => {
+  it("rejects canonically identical BCP-47 tags (zh-cn vs zh-CN) and invalid BCP-47 tags", () => {
     expectLionError(
       () =>
         validateBilingualPair(
-          { title: "一", lang: "en" },
-          { title: "one", lang: "en" },
+          { title: "一", lang: "zh-cn" },
+          { title: "二", lang: "zh-CN" },
           { config: CONFIG },
         ),
       "bilingual-lang-conflict",
@@ -69,12 +87,12 @@ describe("validateBilingualPair", () => {
     expectLionError(
       () =>
         validateBilingualPair(
-          { title: "一" },
-          { title: "one", lang: "en" },
-          { cli: { lang: "en" }, config: CONFIG },
+          { title: "一", lang: "en_US" },
+          { title: "one", lang: "zh" },
+          { config: CONFIG },
         ),
-      "bilingual-lang-conflict",
-      1,
+      "lang-invalid",
+      2,
     );
   });
 });
@@ -92,8 +110,8 @@ describe("slugifyHeading", () => {
     expect(slugifyHeading(text)).toBe(expected);
   });
 
-  it("applies language prefixes and dedupes with -1 suffixes", () => {
-    expect(slugifyHeading("概览", { langPrefix: "zh" })).toBe("zh-概览");
+  it("applies arbitrary BCP-47 language prefixes and dedupes with -1 suffixes", () => {
+    expect(slugifyHeading("概览", { langPrefix: "zh-CN" })).toBe("zh-CN-概览");
     expect(slugifyHeading("Overview", { langPrefix: "en" })).toBe("en-overview");
     const seen = new Map<string, number>();
     expect(slugifyHeading("Same", { seen })).toBe("same");
@@ -112,7 +130,7 @@ describe("extractTocEntries", () => {
       "## 性能对比",
       "### 基准数据",
     ].join("\n");
-    const entries = extractTocEntries(doc);
+    const entries = extractTocEntries(parseMd(doc));
     expect(entries.map((e) => [e.id, e.text, e.depth])).toEqual([
       ["安装指南", "安装指南", 2],
       ["性能对比", "性能对比", 2],
@@ -132,23 +150,37 @@ describe("extractTocEntries", () => {
       "",
       "## Real Two",
     ].join("\n");
-    const entries = extractTocEntries(doc);
+    const entries = extractTocEntries(parseMd(doc));
     expect(entries.map((e) => e.id)).toEqual(["real-one", "real-two"]);
   });
 
   it("strips closing hashes and supports language prefixes", () => {
-    const entries = extractTocEntries("## Closed Hash ##\n### 子标题", { langPrefix: "zh" });
-    expect(entries[0]?.id).toBe("zh-closed-hash");
-    expect(entries[0]?.children[0]?.id).toBe("zh-子标题");
+    const entries = extractTocEntries(parseMd("## Closed Hash ##\n### 子标题"), {
+      langPrefix: "ja",
+    });
+    expect(entries[0]?.id).toBe("ja-closed-hash");
+    expect(entries[0]?.children[0]?.id).toBe("ja-子标题");
   });
 
   it("dedupes duplicate headings within one pane", () => {
-    const entries = extractTocEntries("## Same\n## Same\n### Same");
+    const entries = extractTocEntries(parseMd("## Same\n## Same\n### Same"));
     expect(entries.map((e) => e.id)).toEqual(["same", "same-1"]);
     expect(entries[1]?.children[0]?.id).toBe("same-2");
   });
 
   it("returns no entries for prose, h1 lines, and hash-less runs", () => {
-    expect(extractTocEntries("Just prose.\n\n- a list\n# h1 ignored\n##NoSpace")).toEqual([]);
+    expect(extractTocEntries(parseMd("Just prose.\n\n- a list\n# h1 ignored\n##NoSpace"))).toEqual(
+      [],
+    );
+  });
+
+  it("strips inline code, emphasis, and links so TOC slugs match rendered heading ids", () => {
+    const entries = extractTocEntries(
+      parseMd("## `buildReport()` & **Core** [Spec](https://example.com)\n### `step_1`"),
+    );
+    expect(entries[0]?.text).toBe("buildReport() & Core Spec");
+    expect(entries[0]?.id).toBe("buildreport-core-spec");
+    expect(entries[0]?.children[0]?.text).toBe("step_1");
+    expect(entries[0]?.children[0]?.id).toBe("step1");
   });
 });

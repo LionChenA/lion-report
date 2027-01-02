@@ -1,18 +1,16 @@
-import { z } from "zod";
 import { parse as parseYaml } from "yaml";
+import { z } from "zod";
 import { LionReportError } from "../errors.ts";
 import type { Diagnostic, ReportFrontmatter } from "../types.ts";
+import { AssetRefSchema, Bcp47LangSchema, ThemeRefSchema } from "./schema.ts";
 
 export const ReportFrontmatterSchema = z
   .object({
     title: z.string().min(1),
     subtitle: z.string().min(1).optional(),
-    lang: z.enum(["zh", "en"]).optional(),
-    template: z
-      .string()
-      .regex(/^[a-z][a-z0-9-]*$/)
-      .optional(),
-    theme: z.string().min(1).optional(),
+    lang: Bcp47LangSchema.optional(),
+    template: AssetRefSchema.optional(),
+    theme: ThemeRefSchema.optional(),
     date: z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)

@@ -1,11 +1,10 @@
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { resolveAssetCatalog } from "../assets/index.ts";
 import { errnoStyleCode } from "../build/fs-utils.ts";
-import { loadCustomPrimitives } from "../build/primitive-assets.ts";
-import { BUILTIN_PRIMITIVES, createReportCatalog } from "../catalog/index.ts";
+import { assembleResolvedPrimitiveCatalog } from "../catalog/index.ts";
 import { loadReportConfig } from "../config/index.ts";
-import type { PrimitiveDefinition, ResolvedAsset } from "../types.ts";
+import type { PipelineHooks } from "../plugins/types.ts";
 import { generateShowcaseBundle } from "./generator.ts";
 import type { ShowcaseBundle } from "./generator.ts";
 
@@ -15,11 +14,10 @@ export const SHOWCASE_SVG_FILENAME = "showcase.svg";
 
 export interface BuildProjectShowcaseOptions {
   readonly projectRoot?: string | undefined;
-  readonly userConfigDir?: string | undefined;
   readonly builtinAssetsDir?: string | undefined;
   readonly configPath?: string | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
-  readonly pluginPrimitives?: readonly PrimitiveDefinition[] | undefined;
+  readonly hooks?: PipelineHooks | undefined;
+  readonly ignoreEngines?: boolean | undefined;
   readonly template?: string | undefined;
   readonly theme?: string | undefined;
 }
@@ -29,15 +27,6 @@ export interface MaterializedShowcasePaths {
   readonly guideEnPath: string;
   readonly showcaseSvgPath: string;
   readonly updated: boolean;
-}
-
-async function exists(filePath: string): Promise<boolean> {
-  try {
-    await stat(filePath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function writeIfChanged(filePath: string, nextContent: string): Promise<boolean> {
@@ -51,15 +40,6 @@ async function writeIfChanged(filePath: string, nextContent: string): Promise<bo
   return true;
 }
 
-export function isGeneratedShowcaseFile(filePath: string, lionReportDir: string): boolean {
-  const resolved = resolve(filePath);
-  return (
-    resolved === join(lionReportDir, GUIDE_ZH_FILENAME) ||
-    resolved === join(lionReportDir, GUIDE_EN_FILENAME) ||
-    resolved === join(lionReportDir, SHOWCASE_SVG_FILENAME)
-  );
-}
-
 export async function buildProjectShowcaseBundle(
   options: BuildProjectShowcaseOptions = {},
 ): Promise<ShowcaseBundle> {
@@ -67,25 +47,18 @@ export async function buildProjectShowcaseBundle(
   const config = await loadReportConfig({
     explicitConfigPath: options.configPath,
     projectRoot,
-    userConfigDir: options.userConfigDir,
+    ignoreEngines: options.ignoreEngines,
   });
   const assetCatalog = await resolveAssetCatalog({
     projectRoot,
-    userConfigDir: options.userConfigDir,
     builtinAssetsDir: options.builtinAssetsDir,
-    pluginAssets: options.pluginAssets,
+    pluginAssetPacks: options.hooks?.assetPacks,
+    ignoreEngines: options.ignoreEngines,
   });
-  const customPrimitives = await loadCustomPrimitives(assetCatalog.components);
-  const pluginPrimitives = options.pluginPrimitives ?? [];
-  const allowOverrideNames = new Set([
-    ...BUILTIN_PRIMITIVES.map((def) => def.name),
-    ...customPrimitives.map((def) => def.name),
-    ...pluginPrimitives.map((def) => def.name),
-  ]);
-  const catalog = createReportCatalog(
-    [...BUILTIN_PRIMITIVES, ...pluginPrimitives, ...customPrimitives],
-    { allowOverrideNames },
-  );
+  const catalog = await assembleResolvedPrimitiveCatalog({
+    componentAssets: assetCatalog.components.values(),
+    staticComponents: options.hooks?.staticComponents,
+  });
   return generateShowcaseBundle({
     catalog,
     assetCatalog,
@@ -113,17 +86,4 @@ export async function materializeShowcaseFiles(
     showcaseSvgPath,
     updated: c1 || c2 || c3,
   };
-}
-
-export async function syncProjectGuideIfPresent(
-  options: BuildProjectShowcaseOptions = {},
-): Promise<MaterializedShowcasePaths | undefined> {
-  const projectRoot = resolve(options.projectRoot ?? process.cwd());
-  const lionReportDir = join(projectRoot, ".lion-report");
-  const hasGuide =
-    (await exists(join(lionReportDir, GUIDE_ZH_FILENAME))) ||
-    (await exists(join(lionReportDir, GUIDE_EN_FILENAME)));
-  if (!hasGuide) return undefined;
-  const bundle = await buildProjectShowcaseBundle({ ...options, projectRoot });
-  return materializeShowcaseFiles(lionReportDir, bundle);
 }

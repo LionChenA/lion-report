@@ -1,8 +1,28 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/badge",
   "kind": "component",
-  "schemaVersion": 1,
-  "name": "Badge",
   "version": "0.1.0",
-  "description": "Inline status pill with semantic polarity tones.",
-  "entry": "Badge.astro"
+  "description": "Inline status pill.",
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "Badge",
+  "componentKind": "inline",
+  "slots": "inline-text",
+  "tokens": [
+    "colors.muted",
+    "colors.muted-foreground",
+    "colors.primary",
+    "colors.primary-foreground",
+    "colors.accent",
+    "colors.accent-foreground",
+    "colors.destructive",
+    "colors.destructive-foreground",
+    "rounded.sm",
+    "spacing.xs"
+  ]
 }

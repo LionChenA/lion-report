@@ -29,6 +29,8 @@ export interface FontToken {
   readonly fontFamily: string;
   readonly fontSize: string;
   readonly lineHeight: number;
+  readonly fontWeight?: number | undefined;
+  readonly letterSpacing?: string | undefined;
 }
 
 export interface TokenSpec {
@@ -40,11 +42,18 @@ export interface TokenSpec {
 
 const HexSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, "must be a #RRGGBB hex color");
 const LengthSchema = z.string().regex(/^\d+(?:\.\d+)?(?:px|rem|em)$/, "must be a px/rem/em length");
-const FontTokenSchema = z.object({
-  fontFamily: z.string().min(1),
-  fontSize: z.string().min(1),
-  lineHeight: z.number(),
-});
+const LetterSpacingSchema = z
+  .string()
+  .regex(/^-?\d+(?:\.\d+)?(?:px|rem|em)$/, "must be a px/rem/em letterSpacing");
+const FontTokenSchema = z
+  .object({
+    fontFamily: z.string().min(1),
+    fontSize: z.string().min(1),
+    lineHeight: z.number(),
+    fontWeight: z.number().int().min(100).max(900).optional(),
+    letterSpacing: LetterSpacingSchema.optional(),
+  })
+  .strict();
 
 const ColorPairsSchema = z
   .object({
@@ -113,7 +122,7 @@ export function compileTokenSpec(spec: TokenSpec): string {
     lines.push(
       `  --color-${role}-light: ${pair.light};`,
       `  --color-${role}-dark: ${pair.dark};`,
-      `  --color-${role}: light-dark(${pair.light}, ${pair.dark});`,
+      `  --color-${role}: ${pair.light};`,
     );
   }
   for (const role of FONT_ROLES) {
@@ -123,12 +132,23 @@ export function compileTokenSpec(spec: TokenSpec): string {
       `  --text-${role}: ${font.fontSize};`,
       `  --leading-${role}: ${font.lineHeight};`,
     );
+    if (font.fontWeight !== undefined) {
+      lines.push(`  --weight-${role}: ${font.fontWeight};`);
+    }
+    if (font.letterSpacing !== undefined) {
+      lines.push(`  --tracking-${role}: ${font.letterSpacing};`);
+    }
   }
   for (const key of ["sm", "md", "lg"] as const)
     lines.push(`  --rounded-${key}: ${spec.rounded[key]};`);
   for (const key of ["xs", "sm", "md", "lg", "xl"] as const)
     lines.push(`  --spacing-${key}: ${spec.spacing[key]};`);
+  lines.push("}", "@media (prefers-color-scheme: dark) {", "  :root {");
+  for (const role of COLOR_ROLES) {
+    lines.push(`    --color-${role}: ${spec.colors[role].dark};`);
+  }
   lines.push(
+    "  }",
     "}",
     'html[data-theme="light"] {',
     "  color-scheme: light;",
@@ -136,8 +156,22 @@ export function compileTokenSpec(spec: TokenSpec): string {
     'html[data-theme="dark"] {',
     "  color-scheme: dark;",
     "}",
-    "",
+    "@supports not (color: light-dark(white, black)) {",
+    '  html[data-theme="light"] {',
   );
+  for (const role of COLOR_ROLES) {
+    lines.push(`    --color-${role}: ${spec.colors[role].light};`);
+  }
+  lines.push("  }", '  html[data-theme="dark"] {');
+  for (const role of COLOR_ROLES) {
+    lines.push(`    --color-${role}: ${spec.colors[role].dark};`);
+  }
+  lines.push("  }", "}", "@supports (color: light-dark(white, black)) {", "  :root {");
+  for (const role of COLOR_ROLES) {
+    const pair = spec.colors[role];
+    lines.push(`    --color-${role}: light-dark(${pair.light}, ${pair.dark});`);
+  }
+  lines.push("  }", "}", "");
   return lines.join("\n");
 }
 

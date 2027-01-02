@@ -1,8 +1,10 @@
 import type { z } from "zod";
+import type { AssetOwnershipState } from "./assets/lock-state.ts";
+import type { L1BehaviorName } from "./behaviors/generated-bundles.ts";
 
 /**
  * Process exit tiers (S-03): 0 success, 1 domain validation / gate failure,
- * 2 CLI usage / invalid config / missing input, 3 unexpected runtime failure.
+ * 2 CLI usage / invalid config / missing input / engine mismatch, 3 unexpected runtime failure.
  */
 export type ExitCode = 0 | 1 | 2 | 3;
 
@@ -35,19 +37,30 @@ export interface Diagnostic {
 
 export type PrimitiveKind = "block" | "inline";
 
-/** Slot contract of a primitive (S-01): none, markdown, gfm-table, or inline-text. */
+/** Canonical slot contract of a primitive (`S-01` & `manifest 0.1`). */
 export type SlotRule = "none" | "markdown" | "gfm-table" | "inline-text";
 
-/** L4 primitive registered via defineReportPrimitive (S-01); pure Vanilla, zero cordis imports. */
+/**
+ * L4 primitive registered in the active `ReportCatalog` (`S-01`); pure Vanilla, zero `cordis` imports.
+ * Props are validated uniformly against Draft 2020-12 `jsonSchema` via `Ajv2020` (derived automatically
+ * when programmatic callers pass `propsSchema`).
+ */
 export interface PrimitiveDefinition {
   readonly name: string;
+  readonly id?: string | undefined;
   readonly kind: PrimitiveKind;
   readonly description: string;
-  /** .strict() Zod object schema validating the primitive's JSX props. */
-  readonly propsSchema: z.ZodType;
+  /** JSON Schema Draft 2020-12 object validating JSX literal props. */
+  readonly jsonSchema?: Readonly<Record<string, unknown>> | undefined;
+  /** Optional Zod schema for programmatic registration; converted to `jsonSchema` by `defineReportPrimitive`. */
+  readonly propsSchema?: z.ZodType | undefined;
   readonly slots: SlotRule;
-  /** Renderer-agnostic L1 token dot-paths consumed by this primitive (colors.*, spacing.*, ...). */
+  /** Renderer-agnostic L1 token dot-paths consumed by this primitive (`colors.*`, `spacing.*`, ...). */
   readonly tokens: readonly string[];
+  readonly behaviors?: readonly L1BehaviorName[] | undefined;
+  readonly templateLiquid?: string | undefined;
+  readonly styleCss?: string | undefined;
+  readonly hostTag?: string | undefined;
   readonly example?: string | undefined;
 }
 
@@ -58,17 +71,43 @@ export interface ReportCatalog {
   has(name: string): boolean;
 }
 
-export type ReportLang = "zh" | "en";
+/** Canonicalized BCP-47 language tag (e.g. `"en"`, `"zh"`, `"zh-CN"`, `"ja"`). */
+export type ReportLang = string;
 
 export type BilingualPrintMode = "active" | "both";
 
-/** 4-level precedence policy layer (S-02), validated by a .strict() Zod schema at the boundary. */
+export type KatexFeatureMode = "htmlAndMathml" | "mathml" | false;
+
+export type PluginConfigEntry = string | readonly [string, Readonly<Record<string, unknown>>];
+
+export type RegistryConfigEntry =
+  | string
+  | {
+      readonly url: string;
+      readonly headers?: Readonly<Record<string, string>> | undefined;
+    };
+
+/**
+ * Hermetic 3-level policy layer (`S-02` / `D-05` Verdict 5):
+ * `CLI flags > Frontmatter > project .lion-report/config.json (implicit root:true) > built-in defaults`.
+ */
 export interface ReportConfig {
+  readonly schemaVersion?: "0.1" | undefined;
+  readonly root?: boolean | undefined;
+  readonly engines?:
+    | {
+        readonly lionReport?: string | undefined;
+      }
+    | undefined;
   readonly defaults: {
     readonly lang: ReportLang;
     readonly template: string;
     readonly theme: string;
     readonly toc?: boolean | undefined;
+  };
+  readonly features: {
+    readonly shiki: boolean;
+    readonly katex: KatexFeatureMode;
   };
   readonly limits: {
     readonly maxImageBytes: number;
@@ -80,9 +119,13 @@ export interface ReportConfig {
     readonly expandDetails: boolean;
     readonly forceLight: boolean;
   };
+  readonly plugins: readonly PluginConfigEntry[];
+  readonly registries?: Readonly<Record<string, RegistryConfigEntry>> | undefined;
+  /** True when a project/explicit config file explicitly provided `defaults.theme`. */
+  readonly explicitThemeConfigured?: boolean | undefined;
 }
 
-/** Report frontmatter (S-02); only title is required. */
+/** Report frontmatter (`S-02`); only `title` is required. */
 export interface ReportFrontmatter {
   readonly title: string;
   readonly subtitle?: string | undefined;
@@ -96,39 +139,57 @@ export interface ReportFrontmatter {
   readonly toc?: boolean | undefined;
 }
 
-/** AssetResolver precedence tier (S-02): 1 CLI > 2 project > 3 user > 4 plugin > 5 built-in. */
-export type AssetTier = 1 | 2 | 3 | 4 | 5;
+/** Hermetic 4-level `AssetResolver` precedence (`D-05` Verdict 5): 1 CLI > 2 project > 3 plugin > 4 built-in. */
+export type AssetTier = 1 | 2 | 3 | 4;
 
-/** manifest.json (schemaVersion 1) for themes: kebab-case name, optional safe relative extraCss. */
-export interface ThemeManifest {
+export interface AssetEngines {
+  readonly lionReport: string;
+  readonly tokenContract: "0.1";
+}
+
+export interface DerivedFromRef {
+  readonly id: string;
+  readonly version: string;
+  readonly source?: string | undefined;
+}
+
+export interface AssetManifestCommon {
+  readonly schemaVersion: "0.1";
+  readonly id: string;
+  readonly version: string;
+  readonly description: string;
+  readonly license: string;
+  readonly author: string;
+  readonly engines: AssetEngines;
+  readonly derivedFrom?: DerivedFromRef | undefined;
+}
+
+/** `manifest.json` (`schemaVersion: "0.1"`) for pure-data `DESIGN.md` themes. */
+export interface ThemeManifest extends AssetManifestCommon {
   readonly kind: "theme";
-  readonly schemaVersion: 1;
-  readonly name: string;
-  readonly version: string;
-  readonly description: string;
-  readonly entry: string;
-  readonly extraCss?: string | undefined;
 }
 
-/** manifest.json for templates: kebab-case name with required defaultToc. */
-export interface TemplateManifest {
+/** `manifest.json` (`schemaVersion: "0.1"`) for Liquid page layout templates. */
+export interface TemplateManifest extends AssetManifestCommon {
   readonly kind: "template";
-  readonly schemaVersion: 1;
-  readonly name: string;
-  readonly version: string;
-  readonly description: string;
-  readonly entry: string;
   readonly defaultToc: boolean;
+  readonly defaultTheme?: string | undefined;
+  readonly requires?:
+    | {
+        readonly components?: readonly string[] | undefined;
+      }
+    | undefined;
+  readonly behaviors?: readonly L1BehaviorName[] | undefined;
 }
 
-/** manifest.json for components: PascalCase name matching defineReportPrimitive.name. */
-export interface ComponentManifest {
+/** `manifest.json` (`schemaVersion: "0.1"`) for Light DOM `<lr-*>` Liquid components. */
+export interface ComponentManifest extends AssetManifestCommon {
   readonly kind: "component";
-  readonly schemaVersion: 1;
-  readonly name: string;
-  readonly version: string;
-  readonly description: string;
-  readonly entry: string;
+  readonly tagName: string;
+  readonly componentKind: PrimitiveKind;
+  readonly slots: SlotRule;
+  readonly tokens: readonly string[];
+  readonly behaviors?: readonly L1BehaviorName[] | undefined;
   readonly override?: boolean | undefined;
 }
 
@@ -136,13 +197,18 @@ export type AssetManifest = ThemeManifest | TemplateManifest | ComponentManifest
 
 export interface ResolvedAsset<T extends AssetManifest = AssetManifest> {
   readonly manifest: T;
+  readonly id: string;
+  readonly shortName: string;
   readonly tier: AssetTier;
   readonly dirPath: string;
-  readonly entryPath: string;
-  readonly extraCssPath?: string | undefined;
+  readonly files: readonly string[];
+  readonly ownershipState: AssetOwnershipState;
+  readonly integrity: string;
+  /** Populated only when Tier-1 `--theme` points directly at a standalone `DESIGN.md` file. */
+  readonly directDesignMdPath?: string | undefined;
 }
 
-/** Single-File Guard verdict (S-03): ok true means the artifact is a pure single file. */
+/** Single-File Guard verdict (`S-03`): `ok: true` means the artifact is a pure offline single file. */
 export interface GuardResult {
   readonly ok: boolean;
   readonly htmlPath?: string | undefined;

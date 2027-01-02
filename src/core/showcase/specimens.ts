@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolvePrimitiveJsonSchema } from "../catalog/validator.ts";
 import type { PrimitiveDefinition, ReportLang } from "../types.ts";
 
 export interface PropDocRow {
@@ -11,6 +12,15 @@ export interface PropDocRow {
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toRawJsonSchema(
+  schemaOrJson: z.ZodType | Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  if (schemaOrJson instanceof z.ZodType) {
+    return z.toJSONSchema(schemaOrJson, { io: "input" }) as Readonly<Record<string, unknown>>;
+  }
+  return schemaOrJson;
 }
 
 function collectEnumLiterals(prop: unknown): readonly string[] {
@@ -42,8 +52,10 @@ function summarizePropType(prop: unknown): string {
   return typeof rawType === "string" ? rawType : "unknown";
 }
 
-export function extractSchemaPropRows(schema: z.ZodType): readonly PropDocRow[] {
-  const raw = z.toJSONSchema(schema);
+export function extractSchemaPropRows(
+  schemaOrJson: z.ZodType | Readonly<Record<string, unknown>>,
+): readonly PropDocRow[] {
+  const raw = toRawJsonSchema(schemaOrJson);
   const props = isRecord(raw) && isRecord(raw["properties"]) ? raw["properties"] : {};
   const reqList = isRecord(raw) && Array.isArray(raw["required"]) ? raw["required"] : [];
   const requiredSet = new Set(reqList.filter((x): x is string => typeof x === "string"));
@@ -59,9 +71,11 @@ export function extractSchemaPropRows(schema: z.ZodType): readonly PropDocRow[] 
   });
 }
 
-function findItemPropEnums(schema: z.ZodType, itemField: string): readonly string[] {
-  const raw = z.toJSONSchema(schema);
-  const props = isRecord(raw) && isRecord(raw["properties"]) ? raw["properties"] : undefined;
+function findItemPropEnums(
+  raw: Readonly<Record<string, unknown>>,
+  itemField: string,
+): readonly string[] {
+  const props = isRecord(raw["properties"]) ? raw["properties"] : undefined;
   const itemsProp = props && isRecord(props["items"]) ? props["items"] : undefined;
   const itemObj = itemsProp && isRecord(itemsProp["items"]) ? itemsProp["items"] : undefined;
   const itemProps = itemObj && isRecord(itemObj["properties"]) ? itemObj["properties"] : undefined;
@@ -99,11 +113,12 @@ function synthesizeCustomSpecimen(
 
 function buildBuiltinSpecimens(
   primitive: PrimitiveDefinition,
+  rawJsonSchema: Readonly<Record<string, unknown>>,
   rows: readonly PropDocRow[],
   lang: ReportLang,
   svgRelPath: string,
 ): string | undefined {
-  const zh = lang === "zh";
+  const zh = lang === "zh" || lang.startsWith("zh-");
   switch (primitive.name) {
     case "Callout": {
       const tones = rows.find((r) => r.name === "tone")?.enumValues ?? ["info"];
@@ -115,10 +130,10 @@ function buildBuiltinSpecimens(
         .join("\n\n");
     }
     case "KpiGrid": {
-      const tones = findItemPropEnums(primitive.propsSchema, "tone");
+      const tones = findItemPropEnums(rawJsonSchema, "tone");
       const items = (tones.length > 0 ? tones : ["neutral", "success", "caution", "danger"]).map(
         (tone, idx) =>
-          `{ label: "${tone.toUpperCase()}", value: "${(idx + 1) * 24}ms", delta: "${idx % 2 === 0 ? "-12%" : "+4%"}", tone: "${tone}", note: "tone=${tone}" }`,
+          `{ label: "${tone.toUpperCase()}", value: "${String((idx + 1) * 24)}ms", delta: "${idx % 2 === 0 ? "-12%" : "+4%"}", tone: "${tone}", note: "tone=${tone}" }`,
       );
       return [
         `<KpiGrid columns={4} items={[${items.join(", ")}]} />`,
@@ -127,14 +142,14 @@ function buildBuiltinSpecimens(
     }
     case "Compare":
       return [
-        `<Compare caption="${zh ? "标准多列高亮对比表 (highlight=2)" : "Highlighted comparison matrix (highlight=2)"}" highlight={2}>\n\n| ${zh ? "方案" : "Approach"} | Core-Shell 1A | ${zh ? "前端岛屿运行时" : "Client Islands"} | ${zh ? "手写 HTML" : "Ad-hoc HTML"} |\n| --- | --- | --- | --- |\n| ${zh ? "客户端框架负载" : "Client Framework JS"} | 0 KB | 45-150 KB | ${zh ? "不可控" : "Unbounded"} |\n| ${zh ? "离线单文件保证" : "Offline Single-File"} | Single-File Guard | ${zh ? "外链分包" : "Split chunks"} | ${zh ? "易漂移" : "Drifts"} |\n\n</Compare>`,
-        `<Compare caption="${zh ? "紧凑模式对比表 (compact=true, highlight=1)" : "Compact comparison mode (compact=true, highlight=1)"}" highlight={1} compact={true}>\n\n| Tier | ${zh ? "资产解析来源" : "Resolution Source"} |\n| --- | --- |\n| Tier 1-2 | CLI / \`.lion-report/\` |\n| Tier 3-5 | \`~/.config\` / Cordis / Built-in \`assets/\` |\n\n</Compare>`,
+        `<Compare caption="${zh ? "标准多列高亮对比表 (highlight=2, sortable=true)" : "Highlighted sortable comparison matrix (highlight=2, sortable=true)"}" highlight={2} sortable={true}>\n\n| ${zh ? "方案" : "Approach"} | Core-Shell 1A | ${zh ? "前端岛屿运行时" : "Client Islands"} | ${zh ? "手写 HTML" : "Ad-hoc HTML"} |\n| --- | --- | --- | --- |\n| ${zh ? "客户端框架负载" : "Client Framework JS"} | 0 KB | 45-150 KB | ${zh ? "不可控" : "Unbounded"} |\n| ${zh ? "离线单文件保证" : "Offline Single-File"} | Single-File Guard | ${zh ? "外链分包" : "Split chunks"} | ${zh ? "易漂移" : "Drifts"} |\n\n</Compare>`,
+        `<Compare caption="${zh ? "紧凑模式对比表 (compact=true, highlight=1)" : "Compact comparison mode (compact=true, highlight=1)"}" highlight={1} compact={true}>\n\n| Tier | ${zh ? "资产解析来源" : "Resolution Source"} |\n| --- | --- |\n| Tier 1-2 | CLI / \`.lion-report/\` |\n| Tier 3-4 | Cordis Plugins / Built-in \`assets/\` |\n\n</Compare>`,
       ].join("\n\n");
     case "Timeline": {
-      const statuses = findItemPropEnums(primitive.propsSchema, "status");
+      const statuses = findItemPropEnums(rawJsonSchema, "status");
       const list = (statuses.length > 0 ? statuses : ["done", "active", "pending", "blocked"]).map(
         (status, idx) =>
-          `{ date: "Step 0${idx + 1}", title: "status=${status}", status: "${status}", detail: "${zh ? `阶段状态 ${status} 渲染样式` : `Lifecycle state ${status} specimen`}" }`,
+          `{ date: "Step 0${String(idx + 1)}", title: "status=${status}", status: "${status}", detail: "${zh ? `阶段状态 ${status} 渲染样式` : `Lifecycle state ${status} specimen`}" }`,
       );
       return `<Timeline items={[${list.join(", ")}]} />`;
     }
@@ -152,7 +167,7 @@ function buildBuiltinSpecimens(
       return widths
         .map(
           (width) =>
-            `<Figure src="${svgRelPath}" alt="width=${width}" caption="Figure · width=${width}" source="S-02 load() data-URI" width="${width}" />`,
+            `<Figure src="${svgRelPath}" alt="width=${width}" caption="Figure · width=${width}" source="S-02 Base64 data-URI" width="${width}" />`,
         )
         .join("\n\n");
     }
@@ -172,10 +187,11 @@ export function renderPrimitiveGuideSection(
   svgRelPath: string,
   isBuiltin: boolean,
 ): string {
-  const zh = lang === "zh";
-  const rows = extractSchemaPropRows(primitive.propsSchema);
+  const zh = lang === "zh" || lang.startsWith("zh-");
+  const rawJsonSchema = resolvePrimitiveJsonSchema(primitive);
+  const rows = extractSchemaPropRows(rawJsonSchema);
   const specimens =
-    buildBuiltinSpecimens(primitive, rows, lang, svgRelPath) ??
+    buildBuiltinSpecimens(primitive, rawJsonSchema, rows, lang, svgRelPath) ??
     (primitive.example !== undefined
       ? primitive.example
       : synthesizeCustomSpecimen(primitive, rows));

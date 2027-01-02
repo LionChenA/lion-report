@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "caption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "highlight": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "compact": {
+      "type": "boolean",
+      "default": false
+    },
+    "sortable": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

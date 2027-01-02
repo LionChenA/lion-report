@@ -1,0 +1,47 @@
+.lr-callout {
+  --_tone-color: var(--color-primary);
+  margin: var(--spacing-md) 0;
+  padding: var(--spacing-md);
+  border: 1px solid color-mix(in oklab, var(--_tone-color) 28%, var(--color-border));
+  border-left: 3px solid var(--_tone-color);
+  border-radius: var(--rounded-md);
+  background: color-mix(in oklab, var(--_tone-color) 7%, var(--color-card));
+  color: var(--color-foreground);
+}
+
+.lr-callout[data-tone="neutral"] {
+  --_tone-color: var(--color-border);
+  background: var(--color-muted);
+  border-color: var(--color-border);
+  border-left-color: var(--color-muted-foreground);
+}
+
+.lr-callout[data-tone="verdict"] {
+  --_tone-color: var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 11%, var(--color-card));
+}
+
+.lr-callout[data-tone="caution"] {
+  --_tone-color: var(--color-warning, var(--color-accent));
+}
+
+.lr-callout[data-tone="danger"] {
+  --_tone-color: var(--color-destructive);
+}
+
+.lr-callout-title {
+  margin: 0 0 var(--spacing-xs);
+  font-family: var(--font-heading);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-foreground);
+}
+
+.lr-callout-body > :first-child {
+  margin-top: 0;
+}
+
+.lr-callout-body > :last-child {
+  margin-bottom: 0;
+}

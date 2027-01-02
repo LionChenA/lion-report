@@ -1,9 +1,13 @@
 {
+  "schemaVersion": "0.1",
+  "id": "@lion-report/technical",
   "kind": "theme",
-  "schemaVersion": 1,
-  "name": "technical",
   "version": "0.1.0",
   "description": "Cool slate technical dossier theme with geometric sans headings, tight grid hairlines, and tabular numerals.",
-  "entry": "DESIGN.md",
-  "extraCss": "theme.css"
+  "license": "MIT",
+  "author": "lion-report",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  }
 }

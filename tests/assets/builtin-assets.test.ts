@@ -1,12 +1,21 @@
-import { mkdtemp, readdir, readFile, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { resolveAssetCatalog } from "../../src/core/assets/resolver.ts";
+import {
+  lookupAssetByRef,
+  resolveAssetCatalog,
+  verifyTemplateRequiredComponents,
+} from "../../src/core/assets/resolver.ts";
 import { BUILTIN_PRIMITIVES } from "../../src/core/catalog/builtin.ts";
-import { compileDesignMdTokens, compileTokenSpec } from "../../src/core/tokens/compiler.ts";
-import { BUILTIN_TOKEN_SPECS } from "../../src/core/tokens/palettes.ts";
+import {
+  deriveComponentHostTag,
+  scopeComponentStylesheet,
+  verifyStylesheetSecurity,
+} from "../../src/core/render/css-scope.ts";
+import { createLockedLiquidEngine, parseLiquidTemplate } from "../../src/core/render/liquid.ts";
+import { compileDesignMdTokens } from "../../src/core/tokens/compiler.ts";
 
 const ASSETS_DIR = fileURLToPath(new URL("../../assets", import.meta.url));
 const FORBIDDEN_PATTERNS: readonly { readonly label: string; readonly pattern: RegExp }[] = [
@@ -16,6 +25,7 @@ const FORBIDDEN_PATTERNS: readonly { readonly label: string; readonly pattern: R
   { label: "external URL", pattern: /https?:\/\//i },
   { label: "css url()", pattern: /\burl\(/i },
   { label: "css @import", pattern: /@import\b/i },
+  { label: "Astro :global()", pattern: /:global\(/i },
 ];
 
 async function collectAssetFiles(dir: string): Promise<string[]> {
@@ -32,41 +42,63 @@ async function collectAssetFiles(dir: string): Promise<string[]> {
   return files.sort();
 }
 
-describe("built-in 2x2 asset matrix", () => {
-  it("resolves 2 themes, 2 templates, and all 7 primitives at Tier 5", async () => {
+describe("built-in isomorphic manifest 0.1 asset matrix", () => {
+  it("resolves 2 themes, 2 templates, and all 7 primitives at Tier 4 with 100% pure-data files", async () => {
     const isolatedRoot = await mkdtemp(join(tmpdir(), "lr-builtin-assets-"));
     const catalog = await resolveAssetCatalog({
       projectRoot: isolatedRoot,
-      userConfigDir: join(isolatedRoot, "user"),
     });
 
-    expect([...catalog.themes.keys()].sort()).toEqual(["editorial", "technical"]);
-    expect([...catalog.templates.keys()].sort()).toEqual(["brief", "research"]);
+    expect([...catalog.themes.keys()].sort()).toEqual([
+      "@lion-report/editorial",
+      "@lion-report/technical",
+    ]);
+    expect([...catalog.templates.keys()].sort()).toEqual([
+      "@lion-report/brief",
+      "@lion-report/research",
+    ]);
 
     const expectedPrimitives = BUILTIN_PRIMITIVES.map((p) => p.name).sort();
     expect([...catalog.components.keys()].sort()).toEqual(expectedPrimitives);
 
     for (const theme of catalog.themes.values()) {
-      expect(theme.tier).toBe(5);
-      expect((await stat(theme.entryPath)).isFile()).toBe(true);
-      expect(theme.extraCssPath).toBeDefined();
-      if (theme.extraCssPath !== undefined) {
-        expect((await stat(theme.extraCssPath)).isFile()).toBe(true);
+      expect(theme.tier).toBe(4);
+      expect(theme.ownershipState).toBe("builtin");
+      expect(theme.files).toContain("DESIGN.md");
+      expect(theme.files).toContain("theme.css");
+    }
+
+    const brief = lookupAssetByRef(catalog.templates, "brief", "template");
+    const research = lookupAssetByRef(catalog.templates, "research", "template");
+    expect(brief?.tier).toBe(4);
+    expect(brief?.manifest.defaultToc).toBe(false);
+    expect(research?.tier).toBe(4);
+    expect(research?.manifest.defaultToc).toBe(true);
+    if (brief !== undefined) verifyTemplateRequiredComponents(brief, catalog.componentsById);
+    if (research !== undefined) verifyTemplateRequiredComponents(research, catalog.componentsById);
+
+    const liquid = createLockedLiquidEngine();
+    for (const tpl of catalog.templates.values()) {
+      const layoutPath = join(tpl.dirPath, "layout.liquid");
+      parseLiquidTemplate(liquid, await readFile(layoutPath, "utf8"), layoutPath);
+      verifyStylesheetSecurity(await readFile(join(tpl.dirPath, "style.css"), "utf8"));
+      if (tpl.files.includes("print.css")) {
+        verifyStylesheetSecurity(await readFile(join(tpl.dirPath, "print.css"), "utf8"));
       }
     }
 
-    const brief = catalog.templates.get("brief");
-    const research = catalog.templates.get("research");
-    expect(brief?.tier).toBe(5);
-    expect(brief?.manifest.defaultToc).toBe(false);
-    expect(research?.tier).toBe(5);
-    expect(research?.manifest.defaultToc).toBe(true);
-    if (brief !== undefined) expect((await stat(brief.entryPath)).isFile()).toBe(true);
-    if (research !== undefined) expect((await stat(research.entryPath)).isFile()).toBe(true);
-
     for (const component of catalog.components.values()) {
-      expect(component.tier).toBe(5);
-      expect((await stat(component.entryPath)).isFile()).toBe(true);
+      expect(component.tier).toBe(4);
+      const tplPath = join(component.dirPath, "template.liquid");
+      parseLiquidTemplate(liquid, await readFile(tplPath, "utf8"), tplPath);
+      const css = await readFile(join(component.dirPath, "style.css"), "utf8");
+      const scoped = scopeComponentStylesheet({
+        css,
+        hostTag: deriveComponentHostTag(component.id),
+        componentKind: component.manifest.componentKind,
+        file: join(component.dirPath, "style.css"),
+      });
+      expect(scoped).toContain(deriveComponentHostTag(component.id));
     }
   });
 
@@ -77,18 +109,21 @@ describe("built-in 2x2 asset matrix", () => {
       const compiled = compileDesignMdTokens(content, designPath);
       expect(compiled).toContain("--color-background:");
       expect(compiled).toContain("light-dark(");
-      expect(compiled).toBe(compileTokenSpec(BUILTIN_TOKEN_SPECS[themeName]));
     }
   });
 
-  it("enforces zero client directives, src/core imports, scripts, external URLs, or @import in .astro/.css", async () => {
+  it("contains zero .astro/.js/.ts files and zero forbidden patterns in all .liquid/.css files", async () => {
     const allFiles = await collectAssetFiles(ASSETS_DIR);
+    expect(
+      allFiles.filter((file) => [".astro", ".js", ".ts", ".mjs"].includes(extname(file))),
+    ).toEqual([]);
+
     const sourceFiles = allFiles.filter((file) => {
       const ext = extname(file);
-      return ext === ".astro" || ext === ".css";
+      return ext === ".liquid" || ext === ".css";
     });
-
-    expect(sourceFiles).toHaveLength(11);
+    // 2 layouts + 7 component templates = 9 .liquid; 2 theme.css + 2 template style.css + 2 print.css + 7 component style.css = 13 .css => 22 files
+    expect(sourceFiles).toHaveLength(22);
 
     for (const file of sourceFiles) {
       const text = await readFile(file, "utf8");

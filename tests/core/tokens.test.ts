@@ -1,12 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { LionReportError } from "../../src/core/errors.ts";
 import {
   COLOR_ROLES,
   compileDesignMdTokens,
-  compileTokenSpec,
   type SemanticColorRole,
 } from "../../src/core/tokens/compiler.ts";
-import { BUILTIN_TOKEN_SPECS } from "../../src/core/tokens/palettes.ts";
-import { LionReportError } from "../../src/core/errors.ts";
+
+const ASSETS_THEMES_DIR = fileURLToPath(new URL("../../assets/themes", import.meta.url));
+const EDITORIAL_MD = readFileSync(join(ASSETS_THEMES_DIR, "editorial", "DESIGN.md"), "utf8");
+const TECHNICAL_MD = readFileSync(join(ASSETS_THEMES_DIR, "technical", "DESIGN.md"), "utf8");
 
 type PaletteRow = readonly [SemanticColorRole, string, string];
 
@@ -40,58 +45,49 @@ const TECHNICAL_HEXES: readonly PaletteRow[] = [
   ["destructive-foreground", "#FFFFFF", "#1F0B0A"],
 ];
 
-describe("built-in palettes", () => {
-  it("match every S-02 hex verbatim", () => {
+describe("built-in pure-data DESIGN.md themes", () => {
+  const editorialCss = compileDesignMdTokens(EDITORIAL_MD, "editorial/DESIGN.md");
+  const technicalCss = compileDesignMdTokens(TECHNICAL_MD, "technical/DESIGN.md");
+
+  it("matches every S-02 light/dark hex verbatim with static cascade fallbacks", () => {
     for (const [role, light, dark] of EDITORIAL_HEXES) {
-      expect(BUILTIN_TOKEN_SPECS.editorial.colors[role]).toEqual({ light, dark });
+      expect(editorialCss).toContain(`  --color-${role}: ${light};`);
+      expect(editorialCss).toContain(`    --color-${role}: ${dark};`);
+      expect(editorialCss).toContain(`  --color-${role}: light-dark(${light}, ${dark});`);
     }
     for (const [role, light, dark] of TECHNICAL_HEXES) {
-      expect(BUILTIN_TOKEN_SPECS.technical.colors[role]).toEqual({ light, dark });
+      expect(technicalCss).toContain(`  --color-${role}: ${light};`);
+      expect(technicalCss).toContain(`    --color-${role}: ${dark};`);
+      expect(technicalCss).toContain(`  --color-${role}: light-dark(${light}, ${dark});`);
     }
   });
 
-  it("carry the S-02 typography, radius, and spacing scales", () => {
-    const editorial = BUILTIN_TOKEN_SPECS.editorial;
-    const technical = BUILTIN_TOKEN_SPECS.technical;
-    expect(editorial.typography.display.fontFamily).toBe(
-      'Georgia, "Songti SC", "Noto Serif CJK SC", serif',
+  it("emits raw light/dark vars, scheme blocks, @supports fallbacks, typography, radius, spacing, and deterministic bytes", () => {
+    expect(editorialCss).toContain(":root {\n  color-scheme: light dark;");
+    expect(editorialCss).toContain("@media (prefers-color-scheme: dark) {\n  :root {");
+    expect(editorialCss).toContain('html[data-theme="light"] {\n  color-scheme: light;\n}');
+    expect(editorialCss).toContain('html[data-theme="dark"] {\n  color-scheme: dark;\n}');
+    expect(editorialCss).toContain("@supports not (color: light-dark(white, black)) {");
+    expect(editorialCss).toContain("@supports (color: light-dark(white, black)) {");
+    expect(editorialCss).toContain(
+      '  --font-display: Georgia, "Songti SC", "Noto Serif CJK SC", serif;',
     );
-    expect(editorial.typography.body.lineHeight).toBe(1.7);
-    expect(editorial.typography.mono.lineHeight).toBe(1.55);
-    expect(editorial.rounded).toEqual({ sm: "4px", md: "8px", lg: "12px" });
-    expect(editorial.spacing.xl).toBe("48px");
-    expect(technical.typography.body.lineHeight).toBe(1.6);
-    expect(technical.typography.mono.lineHeight).toBe(1.5);
-    expect(technical.rounded).toEqual({ sm: "2px", md: "4px", lg: "8px" });
-    expect(technical.spacing.xl).toBe("40px");
-  });
-});
-
-describe("compileTokenSpec", () => {
-  const css = compileTokenSpec(BUILTIN_TOKEN_SPECS.editorial);
-
-  it("emits raw light/dark vars, light-dark() bindings, and scheme blocks", () => {
-    expect(css).toContain(":root {\n  color-scheme: light dark;");
-    expect(css).toContain("  --color-background-light: #F8F6F1;");
-    expect(css).toContain("  --color-background-dark: #131312;");
-    expect(css).toContain("  --color-background: light-dark(#F8F6F1, #131312);");
-    expect(css).toContain('html[data-theme="light"] {\n  color-scheme: light;\n}');
-    expect(css).toContain('html[data-theme="dark"] {\n  color-scheme: dark;\n}');
-  });
-
-  it("emits font, text, leading, rounded, and spacing vars for every role", () => {
-    expect(css).toContain('  --font-display: Georgia, "Songti SC", "Noto Serif CJK SC", serif;');
-    expect(css).toContain("  --text-mono: 0.875rem;");
-    expect(css).toContain("  --leading-body: 1.7;");
-    expect(css).toContain("  --rounded-lg: 12px;");
-    expect(css).toContain("  --spacing-xl: 48px;");
+    expect(editorialCss).toContain("  --weight-display: 600;");
+    expect(editorialCss).toContain("  --tracking-display: -0.02em;");
+    expect(editorialCss).toContain("  --weight-heading: 600;");
+    expect(editorialCss).toContain("  --tracking-heading: -0.01em;");
+    expect(editorialCss).toContain("  --weight-body: 400;");
+    expect(editorialCss).toContain("  --text-mono: 0.875rem;");
+    expect(editorialCss).toContain("  --leading-body: 1.7;");
+    expect(editorialCss).toContain("  --rounded-lg: 12px;");
+    expect(editorialCss).toContain("  --spacing-xl: 48px;");
+    expect(technicalCss).toContain("  --leading-body: 1.6;");
+    expect(technicalCss).toContain("  --rounded-lg: 8px;");
+    expect(technicalCss).toContain("  --spacing-xl: 40px;");
     for (const role of COLOR_ROLES) {
-      expect(css).toContain(`  --color-${role}: light-dark(`);
+      expect(editorialCss).toContain(`  --color-${role}: light-dark(`);
     }
-  });
-
-  it("is deterministic byte-for-byte", () => {
-    expect(compileTokenSpec(BUILTIN_TOKEN_SPECS.editorial)).toBe(css);
+    expect(compileDesignMdTokens(EDITORIAL_MD, "editorial/DESIGN.md")).toBe(editorialCss);
   });
 });
 
@@ -140,8 +136,11 @@ components:
 describe("compileDesignMdTokens", () => {
   it("compiles the full DESIGN.md token block and tolerates extra sections", () => {
     const css = compileDesignMdTokens(TOKEN_MD, "DESIGN.md");
+    expect(css).toContain("  --color-background: #ABCDEF;");
     expect(css).toContain("  --color-background: light-dark(#ABCDEF, #0B1116);");
     expect(css).toContain("  --font-display: Test Serif, serif;");
+    expect(css).toContain("  --weight-display: 600;");
+    expect(css).not.toContain("--tracking-display:");
     expect(css).toContain("  --leading-mono: 1.5;");
     expect(css).toContain("  --rounded-md: 6px;");
     expect(css).toContain("  --spacing-xl: 44px;");
@@ -161,6 +160,14 @@ describe("compileDesignMdTokens", () => {
     },
     { name: "missing typography role", mutate: (s) => s.replace(/  mono: .*\n/, "") },
     { name: "bad length token", mutate: (s) => s.replace('md: "6px"', 'md: "six"') },
+    {
+      name: "bad fontWeight",
+      mutate: (s) => s.replace("fontWeight: 600", "fontWeight: 999"),
+    },
+    {
+      name: "bad letterSpacing",
+      mutate: (s) => s.replace("fontWeight: 600", 'letterSpacing: "wide"'),
+    },
     {
       name: "unterminated fence",
       mutate: (s) => s.replace("---\n\n## Body", "## no closing fence"),

@@ -1,5 +1,5 @@
-import type { ReportConfig, ReportFrontmatter, ReportLang } from "../types.ts";
 import type { TocEntry } from "../bilingual/index.ts";
+import type { ReportConfig, ReportFrontmatter, ReportLang } from "../types.ts";
 
 export interface RenderTocChild {
   readonly depth: 2 | 3;
@@ -24,7 +24,7 @@ export interface RenderDoc {
 export interface ReportRenderContext {
   readonly activeLang: ReportLang;
   readonly bilingual: boolean;
-  readonly titles?: { readonly zh: string; readonly en: string } | undefined;
+  readonly titles?: Readonly<Record<string, string>> | undefined;
   readonly config: ReportConfig;
   readonly primary: RenderDoc;
   readonly alt?: RenderDoc | undefined;
@@ -73,18 +73,19 @@ export function assembleRenderContext(input: AssembleContextInput): ReportRender
           tocEntries: toRenderToc(input.altTocEntries ?? []),
         }
       : undefined;
-  const zhTitle =
-    input.primaryLang === "zh"
-      ? input.primaryFrontmatter.title
-      : (input.altFrontmatter?.title ?? "");
-  const enTitle =
-    input.primaryLang === "en"
-      ? input.primaryFrontmatter.title
-      : (input.altFrontmatter?.title ?? "");
+
+  const titles: Record<string, string> | undefined =
+    input.bilingual && input.altFrontmatter !== undefined && input.altLang !== undefined
+      ? {
+          [input.primaryLang]: input.primaryFrontmatter.title,
+          [input.altLang]: input.altFrontmatter.title,
+        }
+      : undefined;
+
   return {
     activeLang: input.primaryLang,
     bilingual: input.bilingual,
-    titles: input.bilingual ? { zh: zhTitle, en: enTitle } : undefined,
+    titles,
     config: input.config,
     primary,
     alt,

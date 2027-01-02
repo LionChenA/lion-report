@@ -1,0 +1,81 @@
+.lr-decision {
+  --_status-color: var(--color-success, var(--color-primary));
+  margin: var(--spacing-md) 0;
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--rounded-md);
+  background: var(--color-card);
+  color: var(--color-foreground);
+}
+
+.lr-decision[data-status="proposed"] {
+  --_status-color: var(--color-accent);
+}
+
+.lr-decision[data-status="rejected"] {
+  --_status-color: var(--color-destructive);
+}
+
+.lr-decision[data-status="superseded"] {
+  --_status-color: var(--color-muted-foreground);
+}
+
+.lr-decision-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding-bottom: var(--spacing-sm);
+  margin-bottom: var(--spacing-sm);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.lr-decision-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.lr-decision-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--spacing-xs);
+  border-radius: var(--rounded-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--_status-color);
+  background: color-mix(in oklab, var(--_status-color) 12%, var(--color-card));
+  border: 1px solid color-mix(in oklab, var(--_status-color) 32%, var(--color-border));
+}
+
+.lr-decision-title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.lr-decision-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  font-family: var(--font-mono);
+  font-size: var(--text-mono);
+  line-height: var(--leading-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted-foreground);
+}
+
+.lr-decision-body > :first-child {
+  margin-top: 0;
+}
+
+.lr-decision-body > :last-child {
+  margin-bottom: 0;
+}

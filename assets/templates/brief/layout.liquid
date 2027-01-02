@@ -1,0 +1,62 @@
+<article class="lr-report lr-template-brief">
+  <header class="lr-header">
+    <div class="lr-header-top">
+      <h1 class="lr-title">{{ title }}</h1>
+      {% if bilingual or themeToggle %}
+        <div class="lr-header-actions">
+          {% if bilingual %}
+            <button
+              type="button"
+              class="lr-btn-toggle"
+              data-lr-behavior="lang-toggle"
+              aria-label="{{ t['lang.toggleLabel'] }}"
+            >{{ langToggleLabel }}</button>
+          {% endif %}
+          {% if themeToggle %}
+            <button
+              type="button"
+              class="lr-btn-toggle"
+              data-lr-behavior="theme-toggle"
+              data-lr-label-auto="{{ t['theme.auto'] }}"
+              data-lr-label-light="{{ t['theme.light'] }}"
+              data-lr-label-dark="{{ t['theme.dark'] }}"
+              aria-label="{{ t['theme.toggleLabel'] }}"
+            >{{ t["theme.auto"] }}</button>
+          {% endif %}
+        </div>
+      {% endif %}
+    </div>
+    {% if subtitle %}<p class="lr-subtitle">{{ subtitle }}</p>{% endif %}
+    {% if hasMeta %}
+      <div class="lr-meta">
+        {% if author %}<span class="lr-author">{{ author }}</span>{% endif %}
+        {% if date %}<time class="lr-date" datetime="{{ date }}">{{ date }}</time>{% endif %}
+        {% if hasTags %}
+          <ul class="lr-tags">
+            {% for tag in tags %}<li class="lr-tag">{{ tag }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+    {% endif %}
+  </header>
+
+  {% if summary %}
+    <section class="lr-summary">
+      <p>{{ summary }}</p>
+    </section>
+  {% endif %}
+
+  {% if showToc %}
+    <details class="lr-toc-top">
+      <summary>{{ t["toc.title"] }}</summary>
+      {% region toc %}
+    </details>
+  {% endif %}
+
+  <main class="lr-prose">{% region content %}</main>
+
+  <footer class="lr-footer">
+    <span class="lr-footer-title">{{ title }}</span>
+    {% if footerMeta %}<span class="lr-footer-meta">{{ footerMeta }}</span>{% endif %}
+  </footer>
+</article>

@@ -1,6 +1,5 @@
 ---
 reactor: true
-id: R-01
 kind: research
 phase: stone
 observed_at: "2026-12-05"
@@ -8,11 +7,10 @@ method: "Live empirical probe: 4 self-asserting probe programs, 70/70 assertions
 scope: "cordis 4.0.0-rc.14 lifecycle/CLI, pure-Vanilla Safe MDX AST gate, astro 7.4.14 programmatic build()/dev() single-file output, all under Node 24.22.1"
 sources:
   - "docs/research/evidence/probe-01-report.md"
-depends_on: []
 ---
 # R-01 · Node 24 Empirical Probe Baseline (probe-01)
 
-> Distilled from the live probe run of 2026-12-05 (isolated probe workspace, no git repos touched, teardown verified). This node is the empirical root for every Demo v0 implementation decision; raw logs were retained by the parent probe session.
+> Distilled from the live probe run of 2026-12-05 (isolated probe workspace, no git repos touched, teardown verified), serving as the empirical root for Demo v0 constraints (`70/70` assertions). ^r01f10
 
 ## Verified Environment (exact)
 
@@ -37,6 +35,7 @@ Astro 7 bundler = rolldown-vite: vite 8.4.1 + rolldown 1.3.4
 - No `ctx.start()` / `ctx.stop()` exists in cordis 4 RC; lifecycle is `ctx.effect(acquire -> disposer)` pairs, teardown is `await ctx.fiber.dispose()` in `finally`.
 - `fiber.state` is not a disposal signal: root fibers still read ACTIVE(2) after dispose - verify by effects/behavior, never by state.
 - Programmatic execution is `await cli.execute(new Input.Argv(argv))`: returns output, throws on syntax errors, never exits. `executeArgv()` calls `process.exit(1)` on any error - reserve it for real CLI entrypoints.
+
 - `CliSyntaxError` does not set `.name` (stays `"Error"`) - detect via `instanceof`.
 - Inline options inside `command('...')` source silently parse as positionals; declare options only via `.option('--flag <val>')` chains.
 - Service properties are per-access traceable wrappers: never compare by `===` or `instanceof`; keep the instance reference.
@@ -60,4 +59,4 @@ Astro 7 bundler = rolldown-vite: vite 8.4.1 + rolldown 1.3.4
 
 ## Upstream Pointer
 
-The strategy-level research report (L1-L5 ecosystem, Grill Q1-Q12 verdicts, open-source asset rules) lives outside this repo at `~/agent-usage/docs/common/research-html-report.md`. It is intentionally NOT a formal `depends_on` edge: cross-repo references stay prose-only so this graph remains self-contained and machine-checkable.
+The strategy-level research report (L1-L5 ecosystem, Grill Q1-Q12 verdicts, open-source asset rules) lives outside this repo at `~/agent-usage/docs/common/research-html-report.md`. It is intentionally NOT a formal `[basis:: ...]` edge: cross-repo references stay prose-only so this graph remains self-contained and machine-checkable.

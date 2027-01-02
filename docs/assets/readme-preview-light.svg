@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="lion-report Editorial Light Theme Single-File HTML Preview">
+  <defs>
+    <clipPath id="clip-frame-light">
+      <rect x="8" y="8" width="944" height="424" rx="14"/>
+    </clipPath>
+  </defs>
+  <rect x="8" y="8" width="944" height="424" rx="14" fill="#F8F6F1" stroke="#DAD5C9" stroke-width="1.5"/>
+  <g clip-path="url(#clip-frame-light)">
+    <!-- Browser Chrome -->
+    <rect x="8" y="8" width="944" height="40" fill="#EFECE4"/>
+    <line x1="8" y1="48" x2="952" y2="48" stroke="#DAD5C9" stroke-width="1"/>
+    <circle cx="30" cy="28" r="5.5" fill="#D8CFC0"/>
+    <circle cx="48" cy="28" r="5.5" fill="#D8CFC0"/>
+    <circle cx="66" cy="28" r="5.5" fill="#D8CFC0"/>
+    <rect x="240" y="17" width="480" height="22" rx="6" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="480" y="32" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11.5" fill="#52504A">file:///reports/q4-architecture-review.html  ·  CSP connect-src 'none'</text>
+
+    <!-- Left Sidebar TOC -->
+    <rect x="8" y="48" width="196" height="384" fill="#F3F0E8"/>
+    <line x1="204" y1="48" x2="204" y2="432" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="28" y="82" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="10.5" font-weight="700" letter-spacing="0.08em" fill="#52504A">CONTENTS</text>
+    <rect x="24" y="96" width="156" height="26" rx="5" fill="#E6E1D5"/>
+    <text x="34" y="113" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12" font-weight="600" fill="#1D4058">1. Executive Summary</text>
+    <text x="34" y="142" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12" fill="#52504A">2. Core Latency &amp; Size</text>
+    <text x="34" y="168" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12" fill="#52504A">3. Decision Record</text>
+    <text x="34" y="194" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12" fill="#52504A">4. Rollout Timeline</text>
+    <rect x="24" y="378" width="156" height="34" rx="6" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="36" y="399" font-family="ui-monospace, Menlo, monospace" font-size="10.5" fill="#1D4058">theme: editorial</text>
+
+    <!-- Main Report Header -->
+    <text x="236" y="86" font-family="Georgia, Noto Serif CJK SC, serif" font-size="24" font-weight="600" fill="#1A1917">Q4 Compiler &amp; Storage Review</text>
+    <text x="236" y="108" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12.5" fill="#52504A">2026-12-21 · Architecture Team · 100% Offline Single-File HTML</text>
+
+    <!-- Toggle Pills -->
+    <rect x="772" y="68" width="76" height="26" rx="6" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="810" y="85" text-anchor="middle" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="11" font-weight="600" fill="#1D4058">EN / 中</text>
+    <rect x="856" y="68" width="68" height="26" rx="6" fill="#1D4058"/>
+    <text x="890" y="85" text-anchor="middle" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#F8F6F1">Light</text>
+
+    <!-- KPI Grid (3 cards) -->
+    <rect x="236" y="128" width="218" height="78" rx="8" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="252" y="150" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#52504A">KERNEL FOOTPRINT</text>
+    <text x="252" y="182" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1D4058">22.5 MiB</text>
+    <text x="372" y="182" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#15803D">0 native</text>
+
+    <rect x="470" y="128" width="218" height="78" rx="8" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="486" y="150" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#52504A">CSS HMR LATENCY</text>
+    <text x="486" y="182" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#1D4058">&lt; 5 ms</text>
+    <text x="588" y="182" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#1D4058">Vite 8</text>
+
+    <rect x="704" y="128" width="220" height="78" rx="8" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="720" y="150" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#52504A">NETWORK REQUESTS</text>
+    <text x="720" y="182" font-family="ui-monospace, Menlo, monospace" font-size="22" font-weight="700" fill="#A83E28">0</text>
+    <text x="748" y="182" font-family="Helvetica Neue, sans-serif" font-size="11" font-weight="600" fill="#52504A">CSP locked</text>
+
+    <!-- Callout Band -->
+    <rect x="236" y="222" width="688" height="54" rx="8" fill="#EFECE4"/>
+    <rect x="236" y="222" width="4" height="54" rx="2" fill="#A83E28"/>
+    <text x="254" y="244" font-family="Helvetica Neue, sans-serif" font-size="12" font-weight="700" fill="#A83E28">VERDICT · APPROVED</text>
+    <text x="254" y="263" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="12" fill="#1A1917">Every theme, component, and chart compiles into one deterministic, SHA-256-verified offline HTML file.</text>
+
+    <!-- Inline Vega-Lite Bar Chart Mock -->
+    <rect x="236" y="292" width="688" height="122" rx="8" fill="#FFFFFF" stroke="#DAD5C9" stroke-width="1"/>
+    <text x="254" y="315" font-family="Helvetica Neue, PingFang SC, sans-serif" font-size="11.5" font-weight="600" fill="#52504A">Inline Vega-Lite SVG · Cold Build Time by Pipeline (ms)</text>
+    <line x1="254" y1="386" x2="904" y2="386" stroke="#DAD5C9" stroke-width="1"/>
+    <rect x="290" y="348" width="90" height="38" rx="4" fill="#1D4058"/>
+    <text x="335" y="403" text-anchor="middle" font-family="Helvetica Neue, sans-serif" font-size="10.5" fill="#52504A">Plain .md</text>
+    <rect x="440" y="336" width="90" height="50" rx="4" fill="#2E5E7E"/>
+    <text x="485" y="403" text-anchor="middle" font-family="Helvetica Neue, sans-serif" font-size="10.5" fill="#52504A">L4 MDX</text>
+    <rect x="590" y="326" width="90" height="60" rx="4" fill="#A83E28"/>
+    <text x="635" y="403" text-anchor="middle" font-family="Helvetica Neue, sans-serif" font-size="10.5" fill="#52504A">Shiki + KaTeX</text>
+    <rect x="740" y="340" width="90" height="46" rx="4" fill="#4A7C59"/>
+    <text x="785" y="403" text-anchor="middle" font-family="Helvetica Neue, sans-serif" font-size="10.5" fill="#52504A">Vega + DOT</text>
+  </g>
+</svg>

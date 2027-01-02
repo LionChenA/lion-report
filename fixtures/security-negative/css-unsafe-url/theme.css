@@ -1,0 +1,5 @@
+@import url("https://evil.example/remote.css");
+
+body {
+  background-image: url("https://evil.example/tracker.png");
+}

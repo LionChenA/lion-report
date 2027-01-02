@@ -1,21 +1,31 @@
-import { readdir, readFile, stat } from "node:fs/promises";
 import type { Dirent } from "node:fs";
-import { homedir } from "node:os";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LionReportError } from "../errors.ts";
+import type { PluginAssetContribution } from "../plugins/types.ts";
 import type {
-  AssetManifest,
   AssetTier,
   ComponentManifest,
+  Diagnostic,
   ResolvedAsset,
   TemplateManifest,
   ThemeManifest,
 } from "../types.ts";
-import { parseAssetManifest } from "./manifest.ts";
+import { isIgnoredOsMetadataFile, verifyAssetDirectoryAllowlist } from "./allowlist.ts";
+import type { PureDataAssetKind } from "./allowlist.ts";
+import {
+  computeAssetDirectoryHash,
+  deriveAssetOwnershipState,
+  loadProjectAssetLockfile,
+} from "./lock-state.ts";
+import type { AssetLockfile } from "./lock-state.ts";
+import { extractAssetShortName, parseAssetManifest } from "./manifest.ts";
+import { CURRENT_LION_REPORT_VERSION, verifyEngineCompatibility } from "./semver.ts";
 
 const DEFAULT_BUILTIN_ASSETS_DIR = fileURLToPath(new URL("../../../assets", import.meta.url));
-const PROTECTED_BUILTIN_COMPONENTS: ReadonlySet<string> = new Set([
+
+const PROTECTED_BUILTIN_COMPONENT_TAGS: ReadonlySet<string> = new Set([
   "Callout",
   "KpiGrid",
   "Compare",
@@ -30,17 +40,23 @@ export interface AssetResolverOptions {
   readonly cliTemplatePath?: string | undefined;
   readonly cliComponentPath?: string | undefined;
   readonly projectRoot?: string | undefined;
-  readonly userConfigDir?: string | undefined;
-  readonly pluginAssetsDir?: string | undefined;
-  readonly pluginAssets?: readonly ResolvedAsset[] | undefined;
+  readonly pluginAssetPacks?: readonly PluginAssetContribution[] | undefined;
   readonly builtinAssetsDir?: string | undefined;
   readonly protectedComponentNames?: ReadonlySet<string> | undefined;
+  readonly ignoreEngines?: boolean | undefined;
 }
 
 export interface ResolvedAssetCatalog {
+  /** Themes keyed by full scoped `id` (`@scope/slug`, plus `@cli/design-md` when `--theme` is a file). */
   readonly themes: ReadonlyMap<string, ResolvedAsset<ThemeManifest>>;
+  /** Templates keyed by full scoped `id` (`@scope/slug`). */
   readonly templates: ReadonlyMap<string, ResolvedAsset<TemplateManifest>>;
+  /** Components keyed by MDX `tagName` (PascalCase, e.g. `"Callout"`). */
   readonly components: ReadonlyMap<string, ResolvedAsset<ComponentManifest>>;
+  /** Components keyed by full scoped `id` (`@scope/slug`, e.g. `"@lion-report/callout"`). */
+  readonly componentsById: ReadonlyMap<string, ResolvedAsset<ComponentManifest>>;
+  /** Non-blocking warnings collected during resolution (e.g. `--ignore-engines`). */
+  readonly warnings: readonly Diagnostic[];
 }
 
 function errnoCode(error: unknown): string | undefined {
@@ -49,8 +65,13 @@ function errnoCode(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-function manifestInvalid(message: string): LionReportError {
-  return new LionReportError({ code: "asset-manifest-invalid", exitCode: 1, message });
+function manifestInvalid(message: string, file?: string): LionReportError {
+  return new LionReportError({
+    code: "asset-manifest-invalid",
+    exitCode: 1,
+    message,
+    diagnostics: [{ severity: "error", code: "asset-manifest-invalid", message, file }],
+  });
 }
 
 async function readdirSafe(dir: string): Promise<Dirent[] | undefined> {
@@ -62,79 +83,183 @@ async function readdirSafe(dir: string): Promise<Dirent[] | undefined> {
   }
 }
 
-async function readManifest(
-  dirPath: string,
-  tier: AssetTier,
-  required: boolean,
-): Promise<ResolvedAsset | undefined> {
-  const manifestPath = join(dirPath, "manifest.json");
+async function loadValidatedAssetDirectory(options: {
+  readonly dirPath: string;
+  readonly expectedKind?: PureDataAssetKind | undefined;
+  readonly tier: AssetTier;
+  readonly required: boolean;
+  readonly lockfile?: AssetLockfile | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly warnings: Diagnostic[];
+}): Promise<ResolvedAsset | undefined> {
+  const manifestPath = join(options.dirPath, "manifest.json");
   let text: string;
   try {
     text = await readFile(manifestPath, "utf8");
   } catch (error) {
     if (errnoCode(error) === "ENOENT") {
-      if (required)
-        throw manifestInvalid(`No manifest.json in explicit asset directory: ${dirPath}`);
+      if (options.required) {
+        throw manifestInvalid(
+          `No manifest.json in explicit asset directory: ${options.dirPath}`,
+          manifestPath,
+        );
+      }
       return undefined;
     }
     throw manifestInvalid(
       `Cannot read ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`,
+      manifestPath,
     );
   }
+
   const manifest = parseAssetManifest(text, manifestPath);
+  if (options.expectedKind !== undefined && manifest.kind !== options.expectedKind) {
+    throw manifestInvalid(
+      `Asset at ${options.dirPath} declared kind "${manifest.kind}", expected "${options.expectedKind}".`,
+      manifestPath,
+    );
+  }
+
+  const files = verifyAssetDirectoryAllowlist(options.dirPath, manifest.kind);
+  options.warnings.push(
+    ...verifyEngineCompatibility({
+      label: `Asset ${manifest.id}`,
+      engines: manifest.engines,
+      file: manifestPath,
+      ignoreEngines: options.ignoreEngines,
+    }),
+  );
+
+  const ownership = deriveAssetOwnershipState({
+    assetId: manifest.id,
+    dirPath: options.dirPath,
+    isBuiltin: options.tier === 4,
+    lockfile: options.tier === 2 ? options.lockfile : undefined,
+  });
+
   return {
     manifest,
-    tier,
-    dirPath,
-    entryPath: join(dirPath, manifest.entry),
-    ...(manifest.kind === "theme" && manifest.extraCss !== undefined
-      ? { extraCssPath: join(dirPath, manifest.extraCss) }
-      : {}),
+    id: manifest.id,
+    shortName: extractAssetShortName(manifest.id),
+    tier: options.tier,
+    dirPath: options.dirPath,
+    files,
+    ownershipState: ownership.state,
+    integrity: ownership.integrity,
   };
 }
 
-async function scanAssetDir(
-  containerDir: string | undefined,
-  tier: AssetTier,
-): Promise<ResolvedAsset[]> {
-  if (containerDir === undefined) return [];
-  const entries = await readdirSafe(containerDir);
+/**
+ * Scans an asset kind directory (`themes/`, `templates/`, or `components/`), supporting BOTH:
+ * - 1-level asset directories (`<Name>/manifest.json`)
+ * - 2-level scoped directories (`@scope/<name>/manifest.json` created by `lion-report add`)
+ * Ignores harmless OS metadata files (`.DS_Store`, `Thumbs.db`).
+ */
+async function scanAssetKindContainer(options: {
+  readonly containerDir: string | undefined;
+  readonly expectedKind: PureDataAssetKind;
+  readonly tier: AssetTier;
+  readonly lockfile?: AssetLockfile | undefined;
+  readonly ignoreEngines?: boolean | undefined;
+  readonly warnings: Diagnostic[];
+}): Promise<ResolvedAsset[]> {
+  if (options.containerDir === undefined) return [];
+  const entries = await readdirSafe(options.containerDir);
   if (entries === undefined) return [];
-  const found: ResolvedAsset[] = [];
+
+  const candidateDirs: string[] = [];
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-    const asset = await readManifest(join(containerDir, entry.name), tier, false);
-    if (asset !== undefined) found.push(asset);
+    if (isIgnoredOsMetadataFile(entry.name) || entry.name.startsWith(".")) {
+      continue;
+    }
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    const firstLevelPath = join(options.containerDir, entry.name);
+    if (entry.name.startsWith("@")) {
+      const scopedChildren = (await readdirSafe(firstLevelPath)) ?? [];
+      for (const child of scopedChildren) {
+        if (isIgnoredOsMetadataFile(child.name) || child.name.startsWith(".")) {
+          continue;
+        }
+        if (child.isDirectory()) {
+          candidateDirs.push(join(firstLevelPath, child.name));
+        }
+      }
+    } else {
+      candidateDirs.push(firstLevelPath);
+    }
   }
-  return found.sort((a, b) => a.manifest.name.localeCompare(b.manifest.name));
+
+  const found: ResolvedAsset[] = [];
+  for (const dirPath of candidateDirs.sort()) {
+    const loaded = await loadValidatedAssetDirectory({
+      dirPath,
+      expectedKind: options.expectedKind,
+      tier: options.tier,
+      required: true,
+      lockfile: options.lockfile,
+      ignoreEngines: options.ignoreEngines,
+      warnings: options.warnings,
+    });
+    if (loaded !== undefined) {
+      found.push(loaded);
+    }
+  }
+
+  return found.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-function register<T extends AssetManifest>(
+function registerNonComponent<T extends ThemeManifest | TemplateManifest>(
   map: Map<string, ResolvedAsset<T>>,
   asset: ResolvedAsset<T>,
-  protectedComponents: ReadonlySet<string>,
 ): void {
-  const name = asset.manifest.name;
-  const existing = map.get(name);
+  const existing = map.get(asset.id);
   if (existing !== undefined && existing.tier === asset.tier) {
-    const code = asset.manifest.kind === "component" ? "duplicate-primitive" : "duplicate-asset";
-    const message = `Duplicate ${asset.manifest.kind} name "${name}" within tier ${asset.tier}: ${existing.dirPath} vs ${asset.dirPath}`;
+    const message = `Duplicate ${asset.manifest.kind} id "${asset.id}" within tier ${String(asset.tier)}: ${existing.dirPath} vs ${asset.dirPath}`;
     throw new LionReportError({
-      code,
+      code: "duplicate-asset",
       exitCode: 1,
       message,
-      diagnostics: [{ severity: "error", code, message }],
+      diagnostics: [{ severity: "error", code: "duplicate-asset", message }],
     });
   }
-  const overridesBuiltin =
-    asset.manifest.kind === "component" && asset.tier < 5 && protectedComponents.has(name);
-  if (
-    (existing !== undefined || overridesBuiltin) &&
-    asset.manifest.kind === "component" &&
-    asset.manifest.override !== true
-  ) {
-    const targetTier = existing !== undefined ? existing.tier : 5;
-    const message = `Component "${name}" at tier ${asset.tier} overrides tier-${targetTier} primitive without "override": true`;
+  map.set(asset.id, asset);
+}
+
+function registerComponent(
+  byTag: Map<string, ResolvedAsset<ComponentManifest>>,
+  byId: Map<string, ResolvedAsset<ComponentManifest>>,
+  asset: ResolvedAsset<ComponentManifest>,
+  protectedTags: ReadonlySet<string>,
+): void {
+  const tagName = asset.manifest.tagName;
+  const existingById = byId.get(asset.id);
+  if (existingById !== undefined && existingById.tier === asset.tier) {
+    const message = `Duplicate component id "${asset.id}" within tier ${String(asset.tier)}: ${existingById.dirPath} vs ${asset.dirPath}`;
+    throw new LionReportError({
+      code: "duplicate-primitive",
+      exitCode: 1,
+      message,
+      diagnostics: [{ severity: "error", code: "duplicate-primitive", message }],
+    });
+  }
+
+  const existingByTag = byTag.get(tagName);
+  if (existingByTag !== undefined && existingByTag.tier === asset.tier) {
+    const message = `Duplicate component tagName "<${tagName}>" within tier ${String(asset.tier)}: ${existingByTag.id} (${existingByTag.dirPath}) vs ${asset.id} (${asset.dirPath})`;
+    throw new LionReportError({
+      code: "duplicate-primitive",
+      exitCode: 1,
+      message,
+      diagnostics: [{ severity: "error", code: "duplicate-primitive", message }],
+    });
+  }
+
+  const overridesBuiltin = asset.tier < 4 && protectedTags.has(tagName);
+  if ((existingByTag !== undefined || overridesBuiltin) && asset.manifest.override !== true) {
+    const targetTier = existingByTag !== undefined ? existingByTag.tier : 4;
+    const message = `Component "${asset.id}" (<${tagName}>) at tier ${String(asset.tier)} overrides tier-${String(targetTier)} primitive without "override": true`;
     throw new LionReportError({
       code: "component-override-forbidden",
       exitCode: 1,
@@ -142,108 +267,277 @@ function register<T extends AssetManifest>(
       diagnostics: [{ severity: "error", code: "component-override-forbidden", message }],
     });
   }
-  map.set(name, asset);
+
+  byTag.set(tagName, asset);
+  byId.set(asset.id, asset);
 }
 
-async function resolveCliTheme(targetPath: string): Promise<ResolvedAsset | undefined> {
+async function resolveCliTheme(
+  targetPath: string,
+  ignoreEngines: boolean | undefined,
+  warnings: Diagnostic[],
+): Promise<ResolvedAsset> {
   let info;
   try {
     info = await stat(targetPath);
   } catch {
-    throw manifestInvalid(`Explicit CLI theme path not found: ${targetPath}`);
+    throw new LionReportError({
+      code: "asset-not-found",
+      exitCode: 2,
+      message: `Explicit CLI theme path not found: ${targetPath}`,
+      diagnostics: [
+        {
+          severity: "error",
+          code: "asset-not-found",
+          message: `Explicit CLI theme path not found: ${targetPath}`,
+          file: targetPath,
+        },
+      ],
+    });
   }
+
   if (info.isFile()) {
+    const rawBytes = await readFile(targetPath);
+    const { integrity } = computeAssetDirectoryHash(dirname(targetPath));
     const entry = basename(targetPath);
     const manifest: ThemeManifest = {
+      schemaVersion: "0.1",
+      id: "@cli/design-md",
       kind: "theme",
-      schemaVersion: 1,
-      name: "cli-design-md",
       version: "0.0.0",
-      description: `Direct CLI DESIGN.md theme (${entry})`,
-      entry,
+      description: `Direct CLI DESIGN.md theme (${entry}, ${String(rawBytes.byteLength)} B)`,
+      license: "UNLICENSED",
+      author: "cli",
+      engines: {
+        lionReport: `>=${CURRENT_LION_REPORT_VERSION}`,
+        tokenContract: "0.1",
+      },
     };
-    return { manifest, tier: 1, dirPath: dirname(targetPath), entryPath: targetPath };
+    return {
+      manifest,
+      id: manifest.id,
+      shortName: "design-md",
+      tier: 1,
+      dirPath: dirname(targetPath),
+      files: [entry],
+      ownershipState: "local",
+      integrity,
+      directDesignMdPath: targetPath,
+    };
   }
-  return readManifest(targetPath, 1, true);
+
+  const loaded = await loadValidatedAssetDirectory({
+    dirPath: targetPath,
+    expectedKind: "theme",
+    tier: 1,
+    required: true,
+    ignoreEngines,
+    warnings,
+  });
+  if (loaded === undefined) {
+    throw manifestInvalid(`No manifest.json in explicit CLI theme directory: ${targetPath}`);
+  }
+  return loaded;
 }
 
-function tierRoots(
-  tier: Exclude<AssetTier, 1>,
-  options: AssetResolverOptions,
-  projectRoot: string,
-  userRoot: string,
-  builtinRoot: string,
-): { theme?: string | undefined; template?: string | undefined; component?: string | undefined } {
-  switch (tier) {
-    case 2:
-      return {
-        theme: join(projectRoot, ".lion-report", "themes"),
-        template: join(projectRoot, ".lion-report", "templates"),
-        component: join(projectRoot, ".lion-report", "components"),
-      };
-    case 3:
-      return {
-        theme: join(userRoot, "themes"),
-        template: join(userRoot, "templates"),
-        component: join(userRoot, "components"),
-      };
-    case 4: {
-      if (options.pluginAssetsDir === undefined) return {};
-      return {
-        theme: join(options.pluginAssetsDir, "themes"),
-        template: join(options.pluginAssetsDir, "templates"),
-        component: join(options.pluginAssetsDir, "components"),
-      };
-    }
-    case 5:
-      return {
-        theme: join(builtinRoot, "themes"),
-        template: join(builtinRoot, "templates"),
-        component: join(builtinRoot, "components"),
-      };
-  }
-}
-
+/**
+ * Hermetic 4-tier `AssetResolver` (`D-05` Verdict 5 / Ticket 10 Seam 3):
+ * `1: CLI explicit path` > `2: project .lion-report/` > `3: Cordis plugin asset packs` > `4: built-in assets/`.
+ * Never reads `~/.config/lion-report/`.
+ */
 export async function resolveAssetCatalog(
   options: AssetResolverOptions = {},
 ): Promise<ResolvedAssetCatalog> {
   const projectRoot = options.projectRoot ?? process.cwd();
-  const userRoot = options.userConfigDir ?? join(homedir(), ".config", "lion-report");
   const builtinRoot = options.builtinAssetsDir ?? DEFAULT_BUILTIN_ASSETS_DIR;
-  const protectedComponents = options.protectedComponentNames ?? PROTECTED_BUILTIN_COMPONENTS;
+  const protectedComponents = options.protectedComponentNames ?? PROTECTED_BUILTIN_COMPONENT_TAGS;
+  const projectLionDir = join(projectRoot, ".lion-report");
+  const lockfile = loadProjectAssetLockfile(projectLionDir);
+
   const themes = new Map<string, ResolvedAsset<ThemeManifest>>();
   const templates = new Map<string, ResolvedAsset<TemplateManifest>>();
   const components = new Map<string, ResolvedAsset<ComponentManifest>>();
+  const componentsById = new Map<string, ResolvedAsset<ComponentManifest>>();
+  const warnings: Diagnostic[] = [];
+
   const registerAny = (asset: ResolvedAsset): void => {
     switch (asset.manifest.kind) {
       case "theme":
-        register(themes, { ...asset, manifest: asset.manifest }, protectedComponents);
+        registerNonComponent(themes, asset as ResolvedAsset<ThemeManifest>);
         break;
       case "template":
-        register(templates, { ...asset, manifest: asset.manifest }, protectedComponents);
+        registerNonComponent(templates, asset as ResolvedAsset<TemplateManifest>);
         break;
       case "component":
-        register(components, { ...asset, manifest: asset.manifest }, protectedComponents);
+        registerComponent(
+          components,
+          componentsById,
+          asset as ResolvedAsset<ComponentManifest>,
+          protectedComponents,
+        );
         break;
     }
   };
-  for (const tier of [5, 4, 3, 2] as const) {
-    const roots = tierRoots(tier, options, projectRoot, userRoot, builtinRoot);
-    for (const kind of ["theme", "template", "component"] as const) {
-      for (const asset of await scanAssetDir(roots[kind], tier)) registerAny(asset);
+
+  const tier4Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier === 4);
+  const tier3Packs = (options.pluginAssetPacks ?? []).filter((pack) => pack.tier !== 4);
+  const shouldScanBuiltinDir = options.builtinAssetsDir !== undefined || tier4Packs.length === 0;
+
+  // Tier 4: Built-in `assets/` (via `builtinAssetsPlugin` Tier-4 packs or default built-in scan)
+  if (shouldScanBuiltinDir) {
+    for (const [kind, subDir] of [
+      ["theme", "themes"],
+      ["template", "templates"],
+      ["component", "components"],
+    ] as const) {
+      const assets = await scanAssetKindContainer({
+        containerDir: join(builtinRoot, subDir),
+        expectedKind: kind,
+        tier: 4,
+        ignoreEngines: options.ignoreEngines,
+        warnings,
+      });
+      for (const asset of assets) registerAny(asset);
     }
-    if (tier === 4 && options.pluginAssets !== undefined) {
-      for (const asset of options.pluginAssets) registerAny({ ...asset, tier: 4 });
+  } else {
+    const sortedTier4 = [...tier4Packs].sort((a, b) => a.dirPath.localeCompare(b.dirPath));
+    for (const pack of sortedTier4) {
+      const loaded = await loadValidatedAssetDirectory({
+        dirPath: pack.dirPath,
+        expectedKind: pack.kind,
+        tier: 4,
+        required: true,
+        ignoreEngines: options.ignoreEngines,
+        warnings,
+      });
+      if (loaded !== undefined) registerAny(loaded);
     }
   }
+
+  // Tier 3: Cordis external plugin asset packs
+  for (const pack of tier3Packs) {
+    const loaded = await loadValidatedAssetDirectory({
+      dirPath: pack.dirPath,
+      expectedKind: pack.kind,
+      tier: 3,
+      required: true,
+      ignoreEngines: options.ignoreEngines,
+      warnings,
+    });
+    if (loaded !== undefined) registerAny(loaded);
+  }
+
+  // Tier 2: Project `.lion-report/{themes,templates,components}/`
+  for (const [kind, subDir] of [
+    ["theme", "themes"],
+    ["template", "templates"],
+    ["component", "components"],
+  ] as const) {
+    const assets = await scanAssetKindContainer({
+      containerDir: join(projectLionDir, subDir),
+      expectedKind: kind,
+      tier: 2,
+      lockfile,
+      ignoreEngines: options.ignoreEngines,
+      warnings,
+    });
+    for (const asset of assets) registerAny(asset);
+  }
+
+  // Tier 1: Explicit CLI paths
   if (options.cliThemePath !== undefined) {
-    const themeAsset = await resolveCliTheme(options.cliThemePath);
-    if (themeAsset !== undefined) registerAny(themeAsset);
+    registerAny(await resolveCliTheme(options.cliThemePath, options.ignoreEngines, warnings));
   }
-  for (const dir of [options.cliTemplatePath, options.cliComponentPath]) {
-    if (dir === undefined) continue;
-    const asset = await readManifest(dir, 1, true);
-    if (asset !== undefined) registerAny(asset);
+  if (options.cliTemplatePath !== undefined) {
+    const tpl = await loadValidatedAssetDirectory({
+      dirPath: options.cliTemplatePath,
+      expectedKind: "template",
+      tier: 1,
+      required: true,
+      ignoreEngines: options.ignoreEngines,
+      warnings,
+    });
+    if (tpl !== undefined) registerAny(tpl);
   }
-  return { themes, templates, components };
+  if (options.cliComponentPath !== undefined) {
+    const comp = await loadValidatedAssetDirectory({
+      dirPath: options.cliComponentPath,
+      expectedKind: "component",
+      tier: 1,
+      required: true,
+      ignoreEngines: options.ignoreEngines,
+      warnings,
+    });
+    if (comp !== undefined) registerAny(comp);
+  }
+
+  return { themes, templates, components, componentsById, warnings };
+}
+
+/**
+ * Resolves a theme or template reference (`@scope/slug` or bare `<slug>`) against `map`.
+ * - Full `@scope/slug`: exact lookup.
+ * - Bare `<slug>`: selects the highest winning tier (`1` -> `2` -> `3` -> `4`) containing `<slug>`.
+ *   If multiple distinct `@scope/<slug>` assets exist in that same highest tier, throws
+ *   `ambiguous-asset-name` (`exitCode: 2`) instructing the caller to pass explicit `@scope/<slug>`.
+ */
+export function lookupAssetByRef<T extends ThemeManifest | TemplateManifest>(
+  map: ReadonlyMap<string, ResolvedAsset<T>>,
+  ref: string,
+  kindLabel: "theme" | "template",
+): ResolvedAsset<T> | undefined {
+  const trimmed = ref.trim();
+  if (trimmed.startsWith("@")) {
+    return map.get(trimmed);
+  }
+
+  const matches = [...map.values()].filter((asset) => asset.shortName === trimmed);
+  if (matches.length === 0) {
+    return undefined;
+  }
+
+  const bestTier = Math.min(...matches.map((m) => m.tier)) as AssetTier;
+  const tierWinners = matches.filter((m) => m.tier === bestTier);
+  if (tierWinners.length > 1) {
+    const candidates = tierWinners
+      .map((m) => m.id)
+      .sort()
+      .join(", ");
+    const message = `Ambiguous ${kindLabel} short name "${trimmed}" matches multiple assets at tier ${String(bestTier)}: ${candidates}.`;
+    throw new LionReportError({
+      code: "ambiguous-asset-name",
+      exitCode: 2,
+      message,
+      hint: `Specify the full scoped ID explicitly (for example: "${tierWinners[0]?.id ?? ""}").`,
+      diagnostics: [{ severity: "error", code: "ambiguous-asset-name", message }],
+    });
+  }
+
+  return tierWinners[0];
+}
+
+/**
+ * Verifies that every component ID declared in `template.manifest.requires.components` is present
+ * in the resolved `componentsById` map (`asset-dependency-missing`, `exitCode: 2`).
+ */
+export function verifyTemplateRequiredComponents(
+  template: ResolvedAsset<TemplateManifest>,
+  componentsById: ReadonlyMap<string, ResolvedAsset<ComponentManifest>>,
+): void {
+  const requiredIds = template.manifest.requires?.components ?? [];
+  const missing = requiredIds.filter((id) => !componentsById.has(id));
+  if (missing.length > 0) {
+    const message = `Template "${template.id}" requires uninstalled component(s): ${missing.join(", ")}.`;
+    throw new LionReportError({
+      code: "asset-dependency-missing",
+      exitCode: 2,
+      message,
+      hint: `Install missing component(s) via \`lion-report add\` or switch templates.`,
+      diagnostics: [{ severity: "error", code: "asset-dependency-missing", message }],
+    });
+  }
+}
+
+export function getDefaultBuiltinAssetsDir(): string {
+  return DEFAULT_BUILTIN_ASSETS_DIR;
 }

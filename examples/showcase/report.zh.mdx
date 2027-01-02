@@ -1,0 +1,121 @@
+---
+title: "lion-report v0.1 全景示例"
+subtitle: "确定性、100% 离线、强制 CSP 保护的单文件 HTML 报告工厂"
+lang: zh
+template: research
+theme: editorial
+date: "2026-12-21"
+author: "lion-report 核心团队"
+tags:
+  - 全景示例
+  - 单文件HTML
+  - v0.1
+summary: "自托管双语画廊：完整演示 7 个内置 L4 组件、Shiki 语法高亮、KaTeX 公式以及无头 Vega-Lite 与 Graphviz SVG 图表插件。"
+toc: true
+---
+
+## 架构概览与核心指标
+
+<KpiGrid
+  columns={3}
+  items={[
+    { label: "内核物理体积", value: "22.5 MiB", delta: "0 原生二进制", tone: "success" },
+    { label: "Vite 8 样式热更新", value: "< 5 ms", delta: "零刷新切换主题", tone: "success" },
+    { label: "运行时外部请求", value: "0", delta: "CSP connect-src 'none'", tone: "neutral" }
+  ]}
+/>
+
+<Callout tone="info" title="100% 离线单文件安全保证">
+本页面的全部样式、代码高亮、按需 KaTeX 字体子集与矢量图表均在编译期离线内联，并经过 `parse5` + Lightning CSS 单文件门禁与强制 `<meta>` CSP 终审。
+</Callout>
+
+## 内置组件与方案对比
+
+<Compare
+  sortable={true}
+  highlight={1}
+  caption="单文件报告交付方案对比"
+>
+| 核心能力 | lion-report `0.1` | 手写 HTML | 传统静态站点生成器 |
+| --- | --- | --- | --- |
+| 离线 `file://` 单文件 | 原生保证 | 手动维护 | 需二次打包 |
+| 强制 `<meta>` CSP 断网保护 | 门禁强制校验 | 极易遗漏 | 较少内置 |
+| 纯数据主题与组件复用 | `manifest 0.1` + `lock.json` | 复制粘贴漂移 | 绑定特定前端框架 |
+| `--alt` 双语同文件合并 | 开箱即用 | 手动编写 | 需拆分多路由 |
+</Compare>
+
+<Decision
+  status="approved"
+  title="确立双物种扩展边界（D-05）"
+  owner="核心维护者"
+  date="2026-12-16"
+>
+可分享主题、组件与模板坚持 100% 纯数据（`DESIGN.md` + 沙箱 LiquidJS + Lightning CSS）；编译期能力统一经由 Cordis 4 插件显式挂载。当前状态：<Badge tone="success">v0.1.0 已就绪</Badge>。
+</Decision>
+
+## 官方可视化插件（CJK 安全留白）
+
+### Vega-Lite 性能基准图
+
+```vega-lite
+{
+  "width": 440,
+  "height": 200,
+  "data": {
+    "values": [
+      { "stage": "纯 Markdown", "ms": 42 },
+      { "stage": "L4 MDX 组件", "ms": 78 },
+      { "stage": "Shiki + KaTeX", "ms": 185 },
+      { "stage": "Vega + Graphviz", "ms": 230 }
+    ]
+  },
+  "mark": { "type": "bar", "cornerRadiusTopLeft": 4, "cornerRadiusTopRight": 4 },
+  "encoding": {
+    "x": { "field": "stage", "type": "nominal", "title": "编译场景 (Profile)" },
+    "y": { "field": "ms", "type": "quantitative", "title": "冷启动耗时 (ms)" }
+  }
+}
+```
+
+### Graphviz 编译流水线图
+
+```dot
+digraph Compiler {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled"];
+  A [label="输入 Markdown / MDX"];
+  B [label="Safe MDX 安全门禁"];
+  C [label="LiquidJS + Lightning CSS"];
+  D [label="单文件 HTML (CSP)"];
+  A -> B -> C -> D;
+}
+```
+
+## 语法高亮与数学公式
+
+```ts
+import { buildReport } from "lion-report";
+
+const result = await buildReport({
+  entryPath: "report.en.mdx",
+  altPath: "report.zh.mdx",
+  outputPath: "showcase.html",
+});
+```
+
+跨时区与跨语言环境下的双次构建字节确定性不变量：
+
+$$
+\text{SHA-256}(B_1) = \text{SHA-256}(B_2) \quad \forall\, \text{TZ}, \text{LC\_ALL}
+$$
+
+## 里程碑进展
+
+<Timeline
+  items={[
+    { date: "M0", title: "R-02 实证探针与 D-05 合同定稿", status: "done" },
+    { date: "M1", title: "pnpm Workspace 底座与三平台 CI", status: "done" },
+    { date: "M2", title: "纯 Vanilla 编译器、Vite 8 HMR 与 Lightning CSS", status: "done" },
+    { date: "M3", title: "资产分发、双图表插件与 v0.1.0 发版", status: "active" }
+  ]}
+/>

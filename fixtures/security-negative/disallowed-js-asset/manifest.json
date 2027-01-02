@@ -1,0 +1,17 @@
+{
+  "schemaVersion": "0.1",
+  "id": "@security-fixture/disallowed-js-asset",
+  "kind": "component",
+  "version": "0.1.0",
+  "description": "Negative fixture smuggling a .js file inside a pure-data component directory",
+  "license": "MIT",
+  "author": "security-fixture",
+  "engines": {
+    "lionReport": ">=0.1.0",
+    "tokenContract": "0.1"
+  },
+  "tagName": "DisallowedJs",
+  "componentKind": "block",
+  "slots": "none",
+  "tokens": ["colors.card"]
+}
